@@ -1,0 +1,395 @@
+'use strict';
+{
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY = 'falaai.v1';
+const VOZ = {m: 'Michael', h: 'Heart'};
+const DIAS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
+const dayNum = d => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+const today = () => dayNum(new Date());
+
+/* ---------- estado salvo ---------- */
+const blank = () => ({v: 1, srs: {}, custom: [], days: {}, cfg: {voz: 'alternar', novos: 10, meta: 30}});
+const fix = raw => { const b = blank(); return {...b, ...raw, cfg: {...b.cfg, ...(raw.cfg || {})}}; };
+let S;
+try { const raw = JSON.parse(localStorage.getItem(KEY) || 'null'); S = raw ? fix(raw) : blank(); } catch { S = blank(); }
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch { toast('Não consegui salvar o progresso neste navegador.'); }
+}
+const dayOf = n => S.days[n] || {sec: 0, novos: 0};
+const day = () => S.days[today()] || (S.days[today()] = {sec: 0, novos: 0});
+
+let DECK = [], sess = null, view = 'home', rate = 1, installEvt = null;
+const allCards = () => DECK.concat(S.custom);
+
+/* ---------- comparar frases (ditado) ---------- */
+const MAP = {
+  "i'm": 'i am', "you're": 'you are', "we're": 'we are', "they're": 'they are', "he's": 'he is', "she's": 'she is',
+  "it's": 'it is', "that's": 'that is', "what's": 'what is', "there's": 'there is', "i've": 'i have', "you've": 'you have',
+  "we've": 'we have', "they've": 'they have', "i'd": 'i would', "you'd": 'you would', "i'll": 'i will', "you'll": 'you will',
+  "we'll": 'we will', "don't": 'do not', "doesn't": 'does not', "didn't": 'did not', "isn't": 'is not', "aren't": 'are not',
+  "wasn't": 'was not', "weren't": 'were not', "can't": 'cannot', "couldn't": 'could not', "won't": 'will not',
+  "wouldn't": 'would not', "shouldn't": 'should not', "haven't": 'have not', "hasn't": 'has not', "let's": 'let us',
+  im: 'i am', youre: 'you are', dont: 'do not', doesnt: 'does not', didnt: 'did not', isnt: 'is not', cant: 'cannot',
+  ive: 'i have', thats: 'that is', whats: 'what is', wouldnt: 'would not', couldnt: 'could not', wasnt: 'was not',
+  gonna: 'going to', wanna: 'want to', gotta: 'got to', lemme: 'let me', gimme: 'give me', kinda: 'kind of',
+  sorta: 'sort of', didja: 'did you', whatcha: 'what are you', dunno: 'do not know', cause: 'because', okay: 'ok',
+  'can not': 'cannot'
+};
+const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const TENS = ',,twenty,thirty,forty,fifty,sixty,seventy,eighty,ninety'.split(',');
+const numWords = n => n < 20 ? ONES[n] : n < 100 ? TENS[Math.floor(n / 10)] + (n % 10 ? ' ' + ONES[n % 10] : '') : String(n);
+function norm(t) {
+  let w = String(t).toLowerCase().replace(/[’‘`´]/g, "'").replace(/[^a-z0-9' ]+/g, ' ')
+    .split(/\s+/).map(x => x.replace(/^'+|'+$/g, '')).filter(Boolean);
+  w = w.flatMap(x => MAP[x] ? MAP[x].split(' ') : /^\d+$/.test(x) ? numWords(+x).split(' ') : [x]);
+  for (let i = 0; i + 2 < w.length; i++) if (w[i] === 'what' && w[i + 1] === 'have' && w[i + 2] === 'you') w[i + 1] = 'are';
+  return w;
+}
+function diff(a, b) {
+  const n = a.length, m = b.length, L = Array.from({length: n + 1}, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+    L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = []; let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { out.push(['ok', a[i]]); i++; j++; }
+    else if (L[i][j + 1] >= L[i + 1][j]) out.push(['extra', b[j++]]);
+    else out.push(['miss', a[i++]]);
+  }
+  while (j < m) out.push(['extra', b[j++]]);
+  while (i < n) out.push(['miss', a[i++]]);
+  return {out, ok: L[0][0], total: n};
+}
+
+/* ---------- repetição espaçada (estilo Anki) ---------- */
+function next(st, g) {
+  const s = {ivl: 0, ease: 2.5, reps: 0, lapses: 0, ...st};
+  if (g === 0) { s.ivl = 0; s.ease = Math.max(1.3, s.ease - 0.2); s.lapses++; s.reps = 0; }
+  else if (g === 1) { s.ivl = s.reps ? Math.max(1, Math.round(s.ivl * 1.2)) : 1; s.ease = Math.max(1.3, s.ease - 0.15); s.reps++; }
+  else if (g === 2) { s.ivl = s.reps === 0 ? 1 : s.reps === 1 ? 3 : Math.max(s.ivl + 1, Math.round(s.ivl * s.ease)); s.reps++; }
+  else { s.ivl = s.reps === 0 ? 4 : Math.max(s.ivl + 2, Math.round(s.ivl * s.ease * 1.3)); s.ease += 0.15; s.reps++; }
+  s.due = today() + s.ivl;
+  return s;
+}
+const fmtIvl = d => d === 0 ? 'de novo' : d === 1 ? 'amanhã' : d < 30 ? `${d} dias` : d < 365 ? `${Math.round(d / 30)} mês` : `${(d / 365).toFixed(1)} ano`;
+
+/* ---------- sequência e semana ---------- */
+function streak() {
+  let n = today(), k = 0;
+  if (dayOf(n).sec < 300) n--;
+  while (dayOf(n).sec >= 300) { k++; n--; }
+  return k;
+}
+function week() {
+  const t = today(), start = t - (new Date().getDay() + 6) % 7;
+  return DIAS.map((l, i) => ({l, n: start + i, sec: dayOf(start + i).sec}));
+}
+const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+/* ---------- áudio e gravação ---------- */
+const player = new Audio(), mine = new Audio();
+let rec = null, recUrl = null;
+function stopAudio() { player.pause(); mine.pause(); speechSynthesis?.cancel(); }
+function play(card, voice, onend) {
+  stopAudio();
+  if (voice === 'tts') {
+    const u = new SpeechSynthesisUtterance(card.en);
+    u.lang = 'en-US'; u.rate = rate * 0.95; u.onend = onend || null;
+    speechSynthesis.speak(u);
+    return;
+  }
+  player.src = `audio/${card.id}_${voice}.mp3`;
+  player.defaultPlaybackRate = player.playbackRate = rate;
+  player.onended = onend || null;
+  player.play().catch(() => toast('Toque no ▶ para ouvir.'));
+}
+async function toggleRec() {
+  if (rec) { rec.stop(); return; }
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast('Este navegador não grava áudio. Use o Chrome.');
+  try {
+    stopAudio();
+    const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    const chunks = [], r = new MediaRecorder(stream);
+    r.ondataavailable = e => chunks.push(e.data);
+    r.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      if (recUrl) URL.revokeObjectURL(recUrl);
+      recUrl = URL.createObjectURL(new Blob(chunks, {type: r.mimeType}));
+      rec = null; recUI(); compare();
+    };
+    r.start(); rec = r; recUI();
+  } catch { toast('Sem acesso ao microfone. Libere a permissão do microfone para este site no Chrome.'); }
+}
+function compare() {
+  if (!recUrl || !sess?.card) return;
+  play(sess.card, sess.voice, () => { mine.src = recUrl; mine.play().catch(() => {}); });
+}
+function recUI() {
+  const b = $('#recbtn'), c = $('#cmp');
+  if (b) { b.textContent = rec ? '■ Parar' : recUrl ? '● Gravar de novo' : '● Gravar'; b.classList.toggle('on', !!rec); }
+  if (c) c.disabled = !recUrl;
+}
+function clearRec() { if (rec) { rec.onstop = null; rec.stop(); rec.stream.getTracks().forEach(t => t.stop()); rec = null; } if (recUrl) URL.revokeObjectURL(recUrl); recUrl = null; }
+
+/* ---------- sessão ---------- */
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function startSession(mode) {
+  const t = today(), cards = allCards();
+  let q = cards.filter(c => S.srs[c.id] && S.srs[c.id].due <= t).sort((a, b) => S.srs[a.id].due - S.srs[b.id].due);
+  if (mode === 'normal') q = q.concat(cards.filter(c => !S.srs[c.id]).slice(0, Math.max(0, S.cfg.novos - day().novos)));
+  if (!q.length) {
+    q = shuffle(cards.filter(c => S.srs[c.id])).slice(0, 15);
+    if (!q.length) return toast('Ainda não há frases estudadas. Comece pela sessão normal.');
+    if (mode !== 'extra') toast(mode === 'dificil' ? 'Nenhuma revisão vencida: treino livre com frases que você já viu.' : 'Tudo em dia! Treino livre com frases que você já viu.');
+    mode = 'extra';
+  }
+  sess = {mode, queue: q.map(c => c.id), total: q.length, done: 0, card: null};
+  if (history.state?.s !== 1) history.pushState({s: 1}, '');
+  nextCard();
+}
+function nextCard() {
+  clearRec(); stopAudio();
+  const id = sess.queue.shift();
+  const card = id && allCards().find(c => c.id === id);
+  if (!card) { sess.card = null; save(); render(); return; }
+  const v = S.cfg.voz;
+  sess.card = card; sess.phase = 'ouvir'; sess.res = null;
+  sess.voice = !card.audio ? 'tts' : v === 'm' || v === 'h' ? v : S.srs[card.id] && Math.random() < 0.4 ? 'h' : 'm';
+  render();
+  play(card, sess.voice);
+  setTimeout(() => $('#typed')?.focus({preventScroll: true}), 50);
+}
+function check(skip) {
+  const typed = skip ? '' : ($('#typed')?.value || '').trim();
+  if (!skip && !typed) return toast('Digite o que ouviu, ou toque em "Não sei".');
+  sess.res = skip ? null : {typed, ...diff(norm(sess.card.en), norm(typed))};
+  sess.phase = 'conf';
+  render();
+  window.scrollTo(0, 0);
+}
+function rateCard(g) {
+  const c = sess.card, prev = S.srs[c.id];
+  if (sess.mode !== 'extra') { if (!prev) day().novos++; S.srs[c.id] = next(prev, g); save(); }
+  sess.done++;
+  if (g === 0) sess.queue.push(c.id);
+  nextCard();
+}
+function endSession() { clearRec(); stopAudio(); sess = null; save(); view = 'home'; render(); }
+
+setInterval(() => {
+  if (!sess?.card || document.visibilityState !== 'visible') return;
+  const d = day(); d.sec++;
+  if (d.sec === 300 && sess.mode === 'dificil') toast('5 minutos feitos! Sequência garantida.');
+  if (d.sec === S.cfg.meta * 60) toast(`Meta de ${S.cfg.meta} min batida! 🎉`);
+  if (d.sec % 10 === 0) save();
+  const el = $('#clock'); if (el) el.textContent = clock(d.sec);
+}, 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
+
+/* ---------- telas ---------- */
+function homeView() {
+  const t = today(), d = dayOf(t), meta = S.cfg.meta * 60, cards = allCards();
+  const due = cards.filter(c => S.srs[c.id] && S.srs[c.id].due <= t).length;
+  const novas = Math.min(cards.filter(c => !S.srs[c.id]).length, Math.max(0, S.cfg.novos - d.novos));
+  const R = 54, C = 2 * Math.PI * R, p = Math.min(1, d.sec / meta), st = streak(), wk = week();
+  return `
+  <div class="top-title"><b>Fala Aí</b></div>
+  <section class="hero" aria-label="${Math.floor(d.sec / 60)} de ${S.cfg.meta} minutos hoje">
+    <svg class="ring" viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="64" r="${R}" class="track"/>
+    <circle cx="64" cy="64" r="${R}" class="fill" opacity="${p > 0 ? 1 : 0}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - p)}"/></svg>
+    <div class="ringtxt"><b>${Math.floor(d.sec / 60)}</b><span>de ${S.cfg.meta} min hoje</span></div>
+  </section>
+  <p class="streak"><b>${st}</b> ${st === 1 ? 'dia seguido' : 'dias seguidos'}</p>
+  <div class="week">${wk.map(x => `<div class="wd ${x.sec >= meta ? 'full' : x.sec >= 300 ? 'half' : ''} ${x.n === t ? 'today' : ''}"><i></i><span>${x.l}</span></div>`).join('')}</div>
+  <p class="muted center">${wk.filter(x => x.sec >= meta).length} de 5 dias com ${S.cfg.meta} min nesta semana</p>
+  <div class="counts"><div><b>${due}</b><span>para revisar</span></div><div><b>${novas}</b><span>frases novas hoje</span></div></div>
+  <button class="btn pri big" data-act="start" data-mode="normal">Começar sessão</button>
+  <button class="btn" data-act="start" data-mode="dificil">Dia difícil · 5 min<small>Só revisões vencidas. Mantém a sequência.</small></button>
+  ${installEvt ? '<button class="btn ghost" data-act="install">Instalar na tela inicial</button>' : ''}`;
+}
+function topBar() {
+  const pct = Math.round(100 * sess.done / Math.max(1, sess.done + sess.queue.length + (sess.card ? 1 : 0)));
+  return `<div class="top"><button class="icon" data-act="exit" aria-label="Sair da sessão">✕</button>
+    <div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div><span class="clock" id="clock">${clock(dayOf(today()).sec)}</span></div>`;
+}
+function chips(c) {
+  const modo = sess.mode === 'dificil' ? 'Dia difícil' : sess.mode === 'extra' ? 'Treino livre' : '';
+  return `<p class="chips"><span>${esc(c.tema)}</span>${c.foco ? `<span>Foco: ${esc(c.foco)}</span>` : ''}${!S.srs[c.id] ? '<span class="new">Nova</span>' : ''}${modo ? `<span>${modo}</span>` : ''}</p>`;
+}
+function playRow(big) {
+  const c = sess.card;
+  return `<div class="playrow"><button class="play ${big ? '' : 'sm'}" data-act="play" aria-label="Ouvir a frase">▶</button>
+    <button class="pill ${rate < 1 ? 'on' : ''}" data-act="slow" aria-pressed="${rate < 1}">0,75x</button>
+    ${c.audio ? `<button class="pill" data-act="voice">Voz: ${VOZ[sess.voice]}</button>` : '<span class="muted">voz do celular</span>'}</div>`;
+}
+function cardView() {
+  const c = sess.card;
+  if (sess.phase === 'ouvir') return `${topBar()}${chips(c)}
+    <h2 class="q">Ouça e digite o que entendeu</h2>${playRow(true)}
+    <textarea id="typed" rows="3" placeholder="Digite em inglês…" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></textarea>
+    <button class="btn pri" data-act="check">Conferir</button>
+    <button class="btn ghost" data-act="skip">Não sei / só ouvir</button>`;
+  const r = sess.res, pct = r ? Math.round(100 * r.ok / Math.max(1, r.total)) : null;
+  const extra = r && r.out.some(x => x[0] === 'extra');
+  const [cls, label] = pct === null ? ['', 'Veja a frase e ouça de novo'] : pct === 100 && !extra ? ['good', 'Perfeito!'] : pct >= 80 ? ['mid', `Quase! ${pct}%`] : ['low', `${pct}% certo`];
+  const sug = pct === null ? -1 : pct === 100 && !extra ? 2 : pct >= 80 ? 1 : 0;
+  const words = r ? `<div>${r.out.map(([k, w]) => `<span class="w ${k}">${esc(w)}</span>`).join('')}</div>
+    ${r.out.some(x => x[0] !== 'ok') ? '<p class="legend"><span class="w miss">faltou</span> <span class="w extra">sobrou / errado</span></p>' : ''}` : '';
+  return `${topBar()}${chips(c)}
+    <div class="result ${cls}"><b>${label}</b>${words}</div>
+    <p class="en">${esc(c.en)}</p><p class="pt">${esc(c.pt)}</p>
+    <h3>Shadowing: repita em voz alta</h3>${playRow(false)}
+    <div class="playrow"><button class="rec" id="recbtn" data-act="rec">● Gravar</button>
+      <button class="pill" id="cmp" data-act="compare" disabled>Comparar</button></div>
+    <p class="muted">Ouça, repita junto e grave. “Comparar” toca o original e logo depois a sua voz.</p>
+    <h3>Como foi?</h3>
+    <div class="rate">${['Errei', 'Difícil', 'Bom', 'Fácil'].map((l, g) => `<button class="r r${g} ${g === sug ? 'sug' : ''}" data-act="rate" data-g="${g}">${l}<small>${sess.mode === 'extra' ? (g ? '' : 'repete') : fmtIvl(next(S.srs[c.id], g).ivl)}</small></button>`).join('')}</div>`;
+}
+function doneView() {
+  const sec = dayOf(today()).sec, falta = 300 - sec;
+  return `<div class="done"><b>✓</b><h2>Sessão concluída!</h2>
+    <p>${sess.done} ${sess.done === 1 ? 'cartão' : 'cartões'} · ${Math.floor(sec / 60)} min hoje</p>
+    ${falta > 0 ? `<p class="muted">Faltam ${Math.ceil(falta / 60)} min para garantir a sequência de hoje.</p>` : ''}</div>
+    <button class="btn pri" data-act="start" data-mode="extra">Continuar: treino livre</button>
+    <button class="btn" data-act="exit">Voltar ao início</button>`;
+}
+function status(c) {
+  const s = S.srs[c.id], d = s && s.due - today();
+  return !s ? ['', 'Nova'] : d <= 0 ? ['hoje', 'Revisar hoje'] : ['', `Em ${fmtIvl(d)}`];
+}
+function listHTML(q) {
+  const k = norm(q).join(' ');
+  const cards = allCards().filter(c => !k || norm(c.en + ' ' + c.pt).join(' ').includes(k));
+  if (!cards.length) return '<p class="muted">Nenhuma frase encontrada.</p>';
+  return `<ul class="list">${cards.map(c => { const [cl, tx] = status(c); return `<li><div><div class="e">${esc(c.en)}</div><div class="p">${esc(c.pt || '')}</div>
+    ${c.audio ? '' : `<button class="del" data-act="del" data-id="${esc(c.id)}">Remover</button>`}</div><span class="tag ${cl}">${tx}</span></li>`; }).join('')}</ul>`;
+}
+function frasesView() {
+  return `<h2>Frases</h2>
+  <details><summary>Importar frases</summary>
+    <p class="muted">Uma por linha, no formato <b>inglês | português</b>. Elas usam a voz do celular até você gerar o áudio natural no PC.</p>
+    <textarea id="imp" rows="6" placeholder="I'm gonna call you later. | Vou te ligar mais tarde." autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+    <button class="btn pri" data-act="import">Importar</button></details>
+  <input id="search" type="search" placeholder="Buscar frase…" aria-label="Buscar frase">
+  <p class="muted">${allCards().length} frases · ${allCards().filter(c => S.srs[c.id]).length} já estudadas</p>
+  <div id="list">${listHTML('')}</div>`;
+}
+function ajustesView() {
+  const opt = (vals, cur, fmt) => vals.map(([v, l]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${l}</option>`).join('');
+  return `<h2>Ajustes</h2>
+  <label class="f">Voz <span class="muted">(alternar: Michael nas frases novas, às vezes Heart nas revisões)</span><select id="cfg-voz">${opt([['alternar', 'Alternar Michael e Heart'], ['m', 'Só Michael'], ['h', 'Só Heart']], S.cfg.voz)}</select></label>
+  <label class="f">Frases novas por dia<select id="cfg-novos">${opt([5, 10, 15, 20].map(n => [n, n]), S.cfg.novos)}</select></label>
+  <label class="f">Meta diária<select id="cfg-meta">${opt([15, 20, 30, 45, 60].map(n => [n, n + ' min']), S.cfg.meta)}</select></label>
+  <h3>Backup</h3>
+  <p class="muted">Seu progresso fica salvo só neste celular. Baixe um backup de vez em quando, principalmente antes de limpar dados do Chrome.</p>
+  <button class="btn" data-act="export">Baixar backup</button>
+  <label class="btn">Restaurar backup<input type="file" id="restore" accept=".json,application/json" hidden></label>`;
+}
+function render() {
+  document.body.classList.toggle('insess', !!sess);
+  app.innerHTML = sess ? (sess.card ? cardView() : doneView()) : view === 'frases' ? frasesView() : view === 'ajustes' ? ajustesView() : homeView();
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', !sess && b.dataset.v === view));
+  if (sess?.phase === 'conf') recUI();
+}
+function redraw() { // redesenha o cartão atual sem perder o que foi digitado
+  const typed = $('#typed')?.value;
+  render();
+  if (typed && $('#typed')) $('#typed').value = typed;
+}
+
+/* ---------- avisos e diálogo ---------- */
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); }
+function ask(msg, ok) {
+  return new Promise(res => {
+    const d = $('#dialog');
+    d.innerHTML = `<div class="box" role="dialog" aria-modal="true"><p>${esc(msg)}</p><div class="row"><button class="btn" data-r="0">Cancelar</button><button class="btn pri" data-r="1">${esc(ok)}</button></div></div>`;
+    d.hidden = false;
+    d.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; d.hidden = true; res(b.dataset.r === '1'); };
+  });
+}
+
+/* ---------- importar, backup ---------- */
+function importCards() {
+  const txt = $('#imp').value, have = new Set(allCards().map(c => norm(c.en).join(' ')));
+  let n = 0, dup = 0;
+  txt.split(/\r?\n/).forEach((line, i) => {
+    const [en, ...pt] = line.split('|').map(s => s.trim());
+    if (!en || !norm(en).length) return;
+    const k = norm(en).join(' ');
+    if (have.has(k)) { dup++; return; }
+    have.add(k);
+    S.custom.push({id: 'u' + Date.now().toString(36) + i, en, pt: pt.join(' | '), tema: 'Importadas'});
+    n++;
+  });
+  save(); render();
+  toast(n ? `${n} ${n === 1 ? 'frase importada' : 'frases importadas'}${dup ? ` (${dup} ${dup === 1 ? 'repetida ignorada' : 'repetidas ignoradas'})` : ''}.` : dup ? 'Essas frases já estão no app.' : 'Nada para importar.');
+}
+function mergeDeck() {
+  // frase importada que depois ganhou áudio no baralho: passa o progresso para o cartão do baralho
+  const by = new Map(DECK.map(c => [norm(c.en).join(' '), c]));
+  S.custom = S.custom.filter(c => {
+    const d = by.get(norm(c.en).join(' '));
+    if (!d) return true;
+    if (S.srs[c.id] && !S.srs[d.id]) S.srs[d.id] = S.srs[c.id];
+    delete S.srs[c.id];
+    return false;
+  });
+  save();
+}
+function exportBackup() {
+  const d = new Date(), name = `fala-ai-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], {type: 'application/json'}));
+  a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast('Backup salvo em Downloads.');
+}
+async function restoreBackup(file) {
+  try {
+    const raw = JSON.parse(await file.text());
+    if (!raw || typeof raw.srs !== 'object' || typeof raw.days !== 'object') throw 0;
+    if (!await ask('Restaurar este backup? O progresso atual deste celular será substituído.', 'Restaurar')) return;
+    S = fix(raw); mergeDeck(); render(); toast('Backup restaurado.');
+  } catch { toast('Esse arquivo não é um backup do Fala Aí.'); }
+}
+
+/* ---------- eventos ---------- */
+const ACT = {
+  go: b => { if (b.dataset.v !== view) { view = b.dataset.v; if (view !== 'home' && history.state?.s !== 1) history.pushState({s: 1}, ''); } render(); window.scrollTo(0, 0); },
+  start: b => startSession(b.dataset.mode),
+  exit: () => endSession(),
+  play: () => play(sess.card, sess.voice),
+  slow: () => { rate = rate < 1 ? 1 : 0.75; redraw(); play(sess.card, sess.voice); },
+  voice: () => { sess.voice = sess.voice === 'm' ? 'h' : 'm'; redraw(); play(sess.card, sess.voice); },
+  check: () => check(false),
+  skip: () => check(true),
+  rec: () => toggleRec(),
+  compare: () => compare(),
+  rate: b => rateCard(+b.dataset.g),
+  import: () => importCards(),
+  del: async b => { if (!await ask('Remover esta frase e o progresso dela?', 'Remover')) return; S.custom = S.custom.filter(c => c.id !== b.dataset.id); delete S.srs[b.dataset.id]; save(); render(); },
+  export: () => exportBackup(),
+  install: async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; render(); }
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACT[b.dataset.act](b, e); });
+document.addEventListener('keydown', e => { if (e.target.id === 'typed' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); check(false); } });
+document.addEventListener('input', e => { if (e.target.id === 'search') $('#list').innerHTML = listHTML(e.target.value); });
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'restore' && t.files[0]) restoreBackup(t.files[0]);
+  if (t.id.startsWith('cfg-')) { const k = t.id.slice(4); S.cfg[k] = k === 'voz' ? t.value : +t.value; save(); toast('Ajuste salvo.'); }
+});
+addEventListener('popstate', () => { if (sess) endSession(); else { view = 'home'; render(); } });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (!sess && view === 'home') render(); });
+
+/* ---------- início ---------- */
+fetch('deck.json', {cache: 'no-cache'}).then(r => r.json()).then(d => {
+  DECK = d.map(c => ({...c, audio: true}));
+  mergeDeck(); render();
+}).catch(() => { app.innerHTML = '<p class="center">Não consegui carregar as frases. Verifique a internet e abra o app de novo.</p>'; });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+navigator.storage?.persist?.();
+}
