@@ -41,26 +41,36 @@ const MAP = {
 const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
 const TENS = ',,twenty,thirty,forty,fifty,sixty,seventy,eighty,ninety'.split(',');
 const numWords = n => n < 20 ? ONES[n] : n < 100 ? TENS[Math.floor(n / 10)] + (n % 10 ? ' ' + ONES[n % 10] : '') : String(n);
-function norm(t) {
-  let w = String(t).toLowerCase().replace(/[’‘`´]/g, "'").replace(/[^a-z0-9' ]+/g, ' ')
-    .split(/\s+/).map(x => x.replace(/^'+|'+$/g, '')).filter(Boolean);
-  w = w.flatMap(x => MAP[x] ? MAP[x].split(' ') : /^\d+$/.test(x) ? numWords(+x).split(' ') : [x]);
-  for (let i = 0; i + 2 < w.length; i++) if (w[i] === 'what' && w[i + 1] === 'have' && w[i + 2] === 'you') w[i + 1] = 'are';
-  return w;
+// Cada palavra escrita vira uma ou mais palavras "normais" (doesn't -> does not, 30 -> thirty).
+// own[k] diz de qual palavra escrita veio a palavra normal k, para marcar a palavra original na tela.
+function normWord(x) {
+  return x.toLowerCase().replace(/[’‘`´]/g, "'").replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/)
+    .map(y => y.replace(/^'+|'+$/g, '')).filter(Boolean)
+    .flatMap(y => MAP[y] ? MAP[y].split(' ') : /^\d+$/.test(y) ? numWords(+y).split(' ') : [y]);
 }
-function diff(a, b) {
+function tok(text) {
+  const words = String(text).split(/\s+/).filter(Boolean), flat = [], own = [];
+  words.forEach((w, i) => normWord(w).forEach(t => { flat.push(t); own.push(i); }));
+  for (let i = 0; i + 2 < flat.length; i++) if (flat[i] === 'what' && flat[i + 1] === 'have' && flat[i + 2] === 'you') flat[i + 1] = 'are';
+  return {words, flat, own};
+}
+const norm = t => tok(t).flat;
+// maior sequência em comum: okA/okB dizem quais palavras de cada lado batem
+function lcs(a, b) {
   const n = a.length, m = b.length, L = Array.from({length: n + 1}, () => new Uint16Array(m + 1));
   for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
     L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
-  const out = []; let i = 0, j = 0;
-  while (i < n && j < m) {
-    if (a[i] === b[j]) { out.push(['ok', a[i]]); i++; j++; }
-    else if (L[i][j + 1] >= L[i + 1][j]) out.push(['extra', b[j++]]);
-    else out.push(['miss', a[i++]]);
+  const okA = new Array(n).fill(false), okB = new Array(m).fill(false);
+  for (let i = 0, j = 0; i < n && j < m;) {
+    if (a[i] === b[j]) { okA[i++] = okB[j++] = true; }
+    else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
   }
-  while (j < m) out.push(['extra', b[j++]]);
-  while (i < n) out.push(['miss', a[i++]]);
-  return {out, ok: L[0][0], total: n};
+  return {okA, okB, ok: L[0][0], total: n};
+}
+// palavra original marcada se alguma parte dela não bateu
+function marked(T, okFlat, cls) {
+  const bad = new Set(T.own.filter((_, k) => !okFlat[k]));
+  return T.words.map((w, i) => bad.has(i) ? `<mark class="${cls}">${esc(w)}</mark>` : esc(w)).join(' ');
 }
 
 /* ---------- repetição espaçada (estilo Anki) ---------- */
@@ -164,7 +174,12 @@ function nextCard() {
 function check(skip) {
   const typed = skip ? '' : ($('#typed')?.value || '').trim();
   if (!skip && !typed) return toast('Digite o que ouviu, ou toque em "Não sei".');
-  sess.res = skip ? null : {typed, ...diff(norm(sess.card.en), norm(typed))};
+  if (skip) sess.res = null;
+  else {
+    const E = tok(sess.card.en), T = tok(typed), d = lcs(E.flat, T.flat);
+    sess.res = {ok: d.ok, total: d.total, extra: d.okB.some(x => !x), miss: d.okA.some(x => !x),
+      yours: marked(T, d.okB, 'bad'), right: marked(E, d.okA, 'hl')};
+  }
   sess.phase = 'conf';
   render();
   window.scrollTo(0, 0);
@@ -232,14 +247,15 @@ function cardView() {
     <button class="btn pri" data-act="check">Conferir</button>
     <button class="btn ghost" data-act="skip">Não sei / só ouvir</button>`;
   const r = sess.res, pct = r ? Math.round(100 * r.ok / Math.max(1, r.total)) : null;
-  const extra = r && r.out.some(x => x[0] === 'extra');
-  const [cls, label] = pct === null ? ['', 'Veja a frase e ouça de novo'] : pct === 100 && !extra ? ['good', 'Perfeito!'] : pct >= 80 ? ['mid', `Quase! ${pct}%`] : ['low', `${pct}% certo`];
-  const sug = pct === null ? -1 : pct === 100 && !extra ? 2 : pct >= 80 ? 1 : 0;
-  const words = r ? `<div>${r.out.map(([k, w]) => `<span class="w ${k}">${esc(w)}</span>`).join('')}</div>
-    ${r.out.some(x => x[0] !== 'ok') ? '<p class="legend"><span class="w miss">faltou</span> <span class="w extra">sobrou / errado</span></p>' : ''}` : '';
+  const perfect = pct === 100 && !r.extra;
+  const [cls, label] = pct === null ? ['', 'Veja a frase e ouça de novo'] : perfect ? ['good', 'Perfeito!'] : pct >= 80 ? ['mid', `Quase! ${pct}%`] : ['low', `${pct}% certo`];
+  const sug = pct === null ? -1 : perfect ? 2 : pct >= 80 ? 1 : 0;
   return `${topBar()}${chips(c)}
-    <div class="result ${cls}"><b>${label}</b>${words}</div>
-    <p class="en">${esc(c.en)}</p><p class="pt">${esc(c.pt)}</p>
+    <div class="result ${cls}"><b>${label}</b>
+      ${r && !perfect ? `<p class="lbl">Você escreveu</p><p class="yours">${r.yours}</p>` : ''}</div>
+    <p class="lbl">Frase certa</p>
+    <p class="en">${r ? r.right : esc(c.en)}</p><p class="pt">${esc(c.pt)}</p>
+    ${r && r.miss ? '<p class="legend">Em destaque: o que faltou ou saiu diferente.</p>' : ''}
     <h3>Shadowing: repita em voz alta</h3>${playRow(false)}
     <div class="playrow"><button class="rec" id="recbtn" data-act="rec">● Gravar</button>
       <button class="pill" id="cmp" data-act="compare" disabled>Comparar</button></div>
