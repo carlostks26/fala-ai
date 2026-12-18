@@ -259,7 +259,8 @@ function cardView() {
     <h3>Shadowing: repita em voz alta</h3>${playRow(false)}
     <div class="playrow"><button class="rec" id="recbtn" data-act="rec">● Gravar</button>
       <button class="pill" id="cmp" data-act="compare" disabled>Comparar</button></div>
-    <p class="muted">Ouça, repita junto e grave. “Comparar” toca o original e logo depois a sua voz.</p>
+    <p class="muted">Ouça, repita junto e grave. “Comparar” toca o original e logo depois a sua voz.
+      <button class="linkbtn" data-act="guide">Como fazer shadowing?</button></p>
     <h3>Como foi?</h3>
     <div class="rate">${['Errei', 'Difícil', 'Bom', 'Fácil'].map((l, g) => `<button class="r r${g} ${g === sug ? 'sug' : ''}" data-act="rate" data-g="${g}">${l}<small>${sess.mode === 'extra' ? (g ? '' : 'repete') : fmtIvl(next(S.srs[c.id], g).ivl)}</small></button>`).join('')}</div>`;
 }
@@ -303,9 +304,67 @@ function ajustesView() {
   <button class="btn" data-act="export">Baixar backup</button>
   <label class="btn">Restaurar backup<input type="file" id="restore" accept=".json,application/json" hidden></label>`;
 }
+/* ---------- guia ---------- */
+const SHADOW = `<h3>Shadowing: falar junto com o áudio</h3>
+  <p>É falar <b>ao mesmo tempo</b> que o áudio, como uma sombra. Treina a boca a acompanhar o ritmo real e coloca frases prontas no automático.</p>
+  <ol>
+    <li><b>Ouça uma vez</b> lendo o texto. Repare onde a voz sobe e onde ela “corre”.</li>
+    <li><b>Murmure junto (2x):</b> toque ▶ e acompanhe baixinho a melodia, mesmo sem acertar as palavras.</li>
+    <li><b>Fale junto em voz alta (2 a 3x):</b> colado na voz. Ficou para trás? Não pare: pule e alcance. Rápido demais? Use <b>0,75x</b> e depois volte ao normal.</li>
+    <li><b>Sem o áudio:</b> fale sozinho imitando o mesmo ritmo.</li>
+    <li><b>Grave e compare</b> (● Gravar → Comparar).</li>
+  </ol>
+  <h3>Ao comparar, ouça UMA coisa por vez</h3>
+  <ul>
+    <li><b>Ritmo:</b> o inglês corre nas palavras pequenas (to, a, the, you) e pesa nas importantes: let·ting <b>GO</b> doesn't <b>MEAN</b> you <b>STOP</b>…</li>
+    <li><b>Finais:</b> você falou o <b>-s</b> (starts) e o <b>-ed</b> (created)?</li>
+    <li><b>Palavras grudadas:</b> want to → “wanna”, what are you → “whatcha”, it is → “it's”.</li>
+  </ul>
+  <p class="muted">Sotaque não importa: o objetivo é ser entendido e ter o ritmo certo.</p>
+  <h3>Dicas</h3>
+  <ul>
+    <li><b>Copie a música</b>, não só as palavras. Exagere a entonação, como um ator.</li>
+    <li>Frase longa? Treine <b>só a primeira metade</b> até sair bem.</li>
+    <li><b>Fale com voz de verdade.</b> Ler só com os olhos não treina a boca.</li>
+    <li><b>2 a 3 min por frase.</b> Numa sessão de 30 min: shadowing completo em 5 ou 6 frases, passada rápida nas outras.</li>
+  </ul>`;
+function guiaView() {
+  return `<h2>Guia</h2><div class="guia">
+  <h3>Como é uma sessão</h3>
+  <ol>
+    <li><b>Ditado:</b> ouça sem ler e digite o que entendeu. Pode tocar ▶ quantas vezes quiser.</li>
+    <li><b>Correção:</b> em vermelho, as palavras erradas na sua frase; em destaque na frase certa, o que faltou ou saiu diferente. A tradução só aparece agora.</li>
+    <li><b>Shadowing:</b> repita junto com o áudio (veja abaixo).</li>
+    <li><b>Como foi?</b> Sua nota decide quando a frase volta.</li>
+  </ol>
+  <h3>As notas</h3>
+  <ul>
+    <li><b>Errei:</b> volta ainda nesta sessão.</li>
+    <li><b>Difícil:</b> volta logo (amanhã).</li>
+    <li><b>Bom:</b> acertou com algum esforço. Volta em alguns dias.</li>
+    <li><b>Fácil:</b> saiu natural. Demora mais para voltar.</li>
+  </ul>
+  <p class="muted">Seja honesto: marcar “Bom” sem saber faz a frase sumir antes da hora.</p>
+  ${SHADOW}
+  <h3>Meta e dias difíceis</h3>
+  <ul>
+    <li><b>Meta:</b> 30 min em 5 dos 7 dias da semana (bolinhas cheias na tela inicial).</li>
+    <li><b>Dia difícil:</b> 5 min só com revisões vencidas. Mantém a sequência, mas não conta como meta.</li>
+  </ul>
+  <h3>Frases novas</h3>
+  <p>Mande as frases para o Claude no formato <b>inglês | português</b> para ganharem voz natural. Ou importe em <b>Frases</b> (usam a voz do celular até lá).</p>
+  </div>`;
+}
+function showGuide() {
+  const d = $('#dialog');
+  d.innerHTML = `<div class="box guia" role="dialog" aria-modal="true" aria-label="Como fazer shadowing">${SHADOW}
+    <button class="btn pri" data-close>Entendi</button></div>`;
+  d.hidden = false;
+  d.onclick = e => { if (e.target === d || e.target.closest('[data-close]')) d.hidden = true; };
+}
 function render() {
   document.body.classList.toggle('insess', !!sess);
-  app.innerHTML = sess ? (sess.card ? cardView() : doneView()) : view === 'frases' ? frasesView() : view === 'ajustes' ? ajustesView() : homeView();
+  app.innerHTML = sess ? (sess.card ? cardView() : doneView()) : view === 'frases' ? frasesView() : view === 'ajustes' ? ajustesView() : view === 'guia' ? guiaView() : homeView();
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', !sess && b.dataset.v === view));
   if (sess?.phase === 'conf') recUI();
 }
@@ -388,6 +447,7 @@ const ACT = {
   import: () => importCards(),
   del: async b => { if (!await ask('Remover esta frase e o progresso dela?', 'Remover')) return; S.custom = S.custom.filter(c => c.id !== b.dataset.id); delete S.srs[b.dataset.id]; save(); render(); },
   export: () => exportBackup(),
+  guide: () => showGuide(),
   install: async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; render(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACT[b.dataset.act](b, e); });

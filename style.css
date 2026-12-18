@@ -110,6 +110,10 @@ label.f select{margin-top:6px;font-weight:600}
 #toast.show{opacity:1}
 #dialog{position:fixed;inset:0;background:rgb(0 0 0/.45);display:grid;place-items:center;padding:20px;z-index:6}
 #dialog[hidden]{display:none}
-#dialog .box{background:var(--bg);border-radius:18px;padding:20px;max-width:400px;width:100%}
+#dialog .box{background:var(--bg);border-radius:18px;padding:20px;max-width:400px;width:100%;max-height:85vh;overflow-y:auto}
+.guia h3:first-child{margin-top:0}
+.guia ol,.guia ul{padding-left:22px;margin:0 0 12px}
+.guia li{margin-bottom:8px}
+.linkbtn{display:block;border:0;background:none;padding:6px 0;min-height:44px;color:var(--blue);font-weight:800;font-size:15px;text-decoration:underline;text-underline-offset:3px}
 #dialog .row{display:flex;gap:10px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
