@@ -181,6 +181,7 @@ function check(skip) {
       yours: marked(T, d.okB, 'bad'), right: marked(E, d.okA, 'hl')};
   }
   sess.phase = 'conf';
+  sess.showPt = !sess.card.pt; // sem tradução cadastrada, pula a etapa do significado
   render();
   window.scrollTo(0, 0);
 }
@@ -250,12 +251,19 @@ function cardView() {
   const perfect = pct === 100 && !r.extra;
   const [cls, label] = pct === null ? ['', 'Veja a frase e ouça de novo'] : perfect ? ['good', 'Perfeito!'] : pct >= 80 ? ['mid', `Quase! ${pct}%`] : ['low', `${pct}% certo`];
   const sug = pct === null ? -1 : perfect ? 2 : pct >= 80 ? 1 : 0;
-  return `${topBar()}${chips(c)}
+  const head = `${topBar()}${chips(c)}
     <div class="result ${cls}"><b>${label}</b>
       ${r && !perfect ? `<p class="lbl">Você escreveu</p><p class="yours">${r.yours}</p>` : ''}</div>
     <p class="lbl">Frase certa</p>
-    <p class="en">${r ? r.right : esc(c.en)}</p><p class="pt">${esc(c.pt)}</p>
-    ${r && r.miss ? '<p class="legend">Em destaque: o que faltou ou saiu diferente.</p>' : ''}
+    <p class="en">${r ? r.right : esc(c.en)}</p>
+    ${r && r.miss ? '<p class="legend">Em destaque: o que faltou ou saiu diferente.</p>' : ''}`;
+  // etapa 2: lembrar o significado antes de ver a tradução; shadowing e nota só aparecem depois
+  if (!sess.showPt) return `${head}
+    <div class="mean"><h3>O que essa frase quer dizer?</h3>
+    <p>Diga a tradução em voz alta ou pense nela. Depois confira.</p></div>${playRow(false)}
+    <button class="btn pri" data-act="reveal">Ver tradução</button>`;
+  return `${head}
+    ${c.pt ? `<div class="mean"><p class="lbl">Tradução: era isso que você pensou?</p><p class="pt">${esc(c.pt)}</p></div>` : ''}
     <h3>Shadowing: repita em voz alta</h3>${playRow(false)}
     <div class="playrow"><button class="rec" id="recbtn" data-act="rec">● Gravar</button>
       <button class="pill" id="cmp" data-act="compare" disabled>Comparar</button></div>
@@ -333,7 +341,8 @@ function guiaView() {
   <h3>Como é uma sessão</h3>
   <ol>
     <li><b>Ditado:</b> ouça sem ler e digite o que entendeu. Pode tocar ▶ quantas vezes quiser.</li>
-    <li><b>Correção:</b> em vermelho, as palavras erradas na sua frase; em destaque na frase certa, o que faltou ou saiu diferente. A tradução só aparece agora.</li>
+    <li><b>Correção:</b> em vermelho, as palavras erradas na sua frase; em destaque na frase certa, o que faltou ou saiu diferente.</li>
+    <li><b>Significado:</b> lembre a tradução antes de tocar em “Ver tradução”. Se você entendeu errado, marque <b>Errei</b> ou <b>Difícil</b>, mesmo que tenha escrito tudo certo.</li>
     <li><b>Shadowing:</b> repita junto com o áudio (veja abaixo).</li>
     <li><b>Como foi?</b> Sua nota decide quando a frase volta.</li>
   </ol>
@@ -441,6 +450,7 @@ const ACT = {
   voice: () => { sess.voice = sess.voice === 'm' ? 'h' : 'm'; redraw(); play(sess.card, sess.voice); },
   check: () => check(false),
   skip: () => check(true),
+  reveal: () => { sess.showPt = true; render(); },
   rec: () => toggleRec(),
   compare: () => compare(),
   rate: b => rateCard(+b.dataset.g),

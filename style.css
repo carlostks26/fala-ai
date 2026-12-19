@@ -75,6 +75,10 @@ textarea:focus,input:focus,select:focus{border-color:var(--blue);outline:0}
 .result.good>b{color:var(--ok)}.result.mid>b{color:var(--warn)}.result.low>b{color:var(--bad)}
 .lbl{font-size:13px;font-weight:800;color:var(--mut);margin:0 0 2px}
 .yours{font-size:18px;line-height:1.6;margin:0}
+.mean{border:2px solid var(--blue);border-radius:16px;padding:14px;margin:16px 0}
+.mean h3{margin:0 0 4px}
+.mean p{margin:0}
+.mean .pt{font-size:18px;color:var(--ink)}
 mark{color:inherit;border-radius:5px;padding:0 3px}
 mark.bad{background:none;color:var(--bad);text-decoration:underline wavy;text-underline-offset:4px}
 mark.hl{background:color-mix(in srgb,var(--warn) 30%,transparent)}
