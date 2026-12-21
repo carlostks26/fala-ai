@@ -211,5 +211,151 @@
   "pt": "Pessoas que trabalham de casa precisam de muita disciplina.",
   "tema": "Meus erros",
   "foco": "People who work"
+ },
+ {
+  "id": "cp01",
+  "en": "I'm running out of patience with myself, and I need to slow down.",
+  "pt": "Estou perdendo a paciência comigo mesmo e preciso desacelerar.",
+  "tema": "Conversa profunda"
+ },
+ {
+  "id": "cp02",
+  "en": "I turned down a good opportunity because I was scared.",
+  "pt": "Recusei uma boa oportunidade porque estava com medo.",
+  "tema": "Conversa profunda"
+ },
+ {
+  "id": "cp03",
+  "en": "Even though I was tired, I kept going, because it mattered to me.",
+  "pt": "Mesmo cansado, continuei, porque aquilo importava para mim.",
+  "tema": "Conversa profunda"
+ },
+ {
+  "id": "cp04",
+  "en": "I'm really looking forward to talking to you again.",
+  "pt": "Estou muito ansioso para conversar com você de novo.",
+  "tema": "Conversa profunda"
+ },
+ {
+  "id": "cp05",
+  "en": "I don't want to be perfect. I want to be reliable.",
+  "pt": "Não quero ser perfeito. Quero ser confiável.",
+  "tema": "Conversa profunda"
+ },
+ {
+  "id": "cp06",
+  "en": "I realized I was trying to please everyone.",
+  "pt": "Percebi que estava tentando agradar todo mundo.",
+  "tema": "Conversa profunda"
+ },
+ {
+  "id": "cp07",
+  "en": "I've been trying to figure out what I really want.",
+  "pt": "Tenho tentado descobrir o que eu realmente quero.",
+  "tema": "Conversa profunda"
+ },
+ {
+  "id": "vd01",
+  "en": "We're running out of time, so let me show you the best option.",
+  "pt": "Nosso tempo está acabando, então deixa eu te mostrar a melhor opção.",
+  "tema": "Vendas"
+ },
+ {
+  "id": "vd02",
+  "en": "If they turn down the offer, I ask what's stopping them.",
+  "pt": "Se recusam a oferta, eu pergunto o que está impedindo.",
+  "tema": "Vendas"
+ },
+ {
+  "id": "vd03",
+  "en": "Our delivery is fast and reliable, so you don't have to worry.",
+  "pt": "Nossa entrega é rápida e confiável, então você não precisa se preocupar.",
+  "tema": "Vendas"
+ },
+ {
+  "id": "vd04",
+  "en": "The promotion ends on Friday, so that's the deadline.",
+  "pt": "A promoção acaba na sexta, então esse é o prazo.",
+  "tema": "Vendas"
+ },
+ {
+  "id": "vd05",
+  "en": "Even though it costs a little more, it saves you time.",
+  "pt": "Mesmo custando um pouco mais, economiza seu tempo.",
+  "tema": "Vendas"
+ },
+ {
+  "id": "vd06",
+  "en": "You might as well try it once and see.",
+  "pt": "Não custa nada testar uma vez e ver.",
+  "tema": "Vendas"
+ },
+ {
+  "id": "tr11",
+  "en": "I look forward to hearing from you.",
+  "pt": "Fico no aguardo do seu retorno.",
+  "tema": "Entrevista"
+ },
+ {
+  "id": "tr12",
+  "en": "The deadline is Friday, and I always deliver on time.",
+  "pt": "O prazo é sexta, e eu sempre entrego no prazo.",
+  "tema": "Entrevista"
+ },
+ {
+  "id": "er10",
+  "en": "I've been working in sales for three years.",
+  "pt": "Trabalho com vendas há três anos.",
+  "tema": "Meus erros",
+  "foco": "Há X tempo, ainda faço (have been + -ing + for)"
+ },
+ {
+  "id": "er11",
+  "en": "I've been studying English every day.",
+  "pt": "Tenho estudado inglês todo dia.",
+  "tema": "Meus erros",
+  "foco": "Há X tempo, ainda faço (have been + -ing + for)"
+ },
+ {
+  "id": "er12",
+  "en": "Have you ever worked with AI?",
+  "pt": "Você já trabalhou com IA?",
+  "tema": "Meus erros",
+  "foco": "Já fez alguma vez? (have you ever)"
+ },
+ {
+  "id": "er13",
+  "en": "I've never worked with AI, but I've been learning about it.",
+  "pt": "Nunca trabalhei com IA, mas tenho aprendido sobre isso.",
+  "tema": "Meus erros",
+  "foco": "Já fez alguma vez? (have you ever)"
+ },
+ {
+  "id": "er14",
+  "en": "If I had more time, I would study more.",
+  "pt": "Se eu tivesse mais tempo, estudaria mais.",
+  "tema": "Meus erros",
+  "foco": "Hipótese (if I had…, I would…)"
+ },
+ {
+  "id": "er15",
+  "en": "If I had more experience, I would apply for bigger jobs.",
+  "pt": "Se eu tivesse mais experiência, me candidataria a vagas maiores.",
+  "tema": "Meus erros",
+  "foco": "Hipótese (if I had…, I would…)"
+ },
+ {
+  "id": "er16",
+  "en": "Yesterday I forgot to answer a customer.",
+  "pt": "Ontem eu esqueci de responder um cliente.",
+  "tema": "Meus erros",
+  "foco": "Answer / customer"
+ },
+ {
+  "id": "er17",
+  "en": "When I stopped trying to please everyone, I felt free.",
+  "pt": "Quando parei de tentar agradar todo mundo, me senti livre.",
+  "tema": "Meus erros",
+  "foco": "Realize / please"
  }
 ]
