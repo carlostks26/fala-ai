@@ -3,359 +3,416 @@
   "id": "ah01",
   "en": "Letting go doesn't mean you stop caring. It means you stop trying to control everything.",
   "pt": "Deixar ir não significa parar de se importar. Significa parar de tentar controlar tudo.",
-  "tema": "Autoajuda"
+  "tema": "Autoajuda",
+  "b": 1
  },
  {
   "id": "ah02",
   "en": "I'm learning to accept the things I can't change.",
   "pt": "Estou aprendendo a aceitar as coisas que não posso mudar.",
-  "tema": "Autoajuda"
+  "tema": "Autoajuda",
+  "b": 1
  },
  {
   "id": "ah03",
   "en": "Deep down, I knew it was time to move on.",
   "pt": "No fundo, eu sabia que era hora de seguir em frente.",
-  "tema": "Autoajuda"
+  "tema": "Autoajuda",
+  "b": 1
  },
  {
   "id": "ah04",
   "en": "It's not that I'm afraid of failing. It's more like I'm afraid of not trying.",
   "pt": "Não é que eu tenha medo de falhar. É mais que eu tenho medo de não tentar.",
-  "tema": "Autoajuda"
+  "tema": "Autoajuda",
+  "b": 1
  },
  {
   "id": "ah05",
   "en": "What I mean is, I don't need everyone to like me anymore.",
   "pt": "O que eu quero dizer é que não preciso mais que todo mundo goste de mim.",
-  "tema": "Autoajuda"
+  "tema": "Autoajuda",
+  "b": 1
  },
  {
   "id": "ah06",
   "en": "When I stop fighting my feelings, they pass much faster.",
   "pt": "Quando eu paro de lutar contra os meus sentimentos, eles passam muito mais rápido.",
-  "tema": "Autoajuda"
+  "tema": "Autoajuda",
+  "b": 1
  },
  {
   "id": "ah07",
   "en": "I used to worry about everything. Now I try to focus on what I can do today.",
   "pt": "Eu me preocupava com tudo. Agora tento focar no que posso fazer hoje.",
-  "tema": "Autoajuda"
+  "tema": "Autoajuda",
+  "b": 1
  },
  {
   "id": "ah08",
   "en": "Sometimes the hardest part is just being honest with yourself.",
   "pt": "Às vezes a parte mais difícil é só ser honesto consigo mesmo.",
-  "tema": "Autoajuda"
+  "tema": "Autoajuda",
+  "b": 1
  },
  {
   "id": "ah09",
   "en": "I don't have to have it all figured out right now.",
   "pt": "Eu não preciso ter tudo resolvido agora.",
-  "tema": "Autoajuda"
+  "tema": "Autoajuda",
+  "b": 1
  },
  {
   "id": "ah10",
   "en": "The more I let go, the lighter I feel.",
   "pt": "Quanto mais eu deixo ir, mais leve eu me sinto.",
-  "tema": "Autoajuda"
+  "tema": "Autoajuda",
+  "b": 1
  },
  {
   "id": "tr01",
   "en": "I'm gonna be honest: English isn't my first language, but I learn fast.",
   "pt": "Vou ser sincero: inglês não é minha primeira língua, mas eu aprendo rápido.",
-  "tema": "Entrevista"
+  "tema": "Entrevista",
+  "b": 1
  },
  {
   "id": "tr02",
   "en": "I wanna work remotely because I'm organized and I can manage my own time.",
   "pt": "Quero trabalhar remotamente porque sou organizado e consigo administrar meu próprio tempo.",
-  "tema": "Entrevista"
+  "tema": "Entrevista",
+  "b": 1
  },
  {
   "id": "tr03",
   "en": "Whatcha been working on lately? — I've been running my own food delivery business.",
   "pt": "No que você tem trabalhado ultimamente? — Tenho tocado meu próprio delivery de comida.",
-  "tema": "Entrevista"
+  "tema": "Entrevista",
+  "b": 1
  },
  {
   "id": "tr04",
   "en": "I've got a lot of experience dealing with customers who are upset.",
   "pt": "Tenho bastante experiência lidando com clientes chateados.",
-  "tema": "Entrevista"
+  "tema": "Entrevista",
+  "b": 1
  },
  {
   "id": "tr05",
   "en": "In AI training, you gotta pay attention to small details.",
   "pt": "Em treinamento de IA, você tem que prestar atenção nos pequenos detalhes.",
-  "tema": "Entrevista"
+  "tema": "Entrevista",
+  "b": 1
  },
  {
   "id": "tr06",
   "en": "I'd rate this answer lower because it doesn't follow the instructions.",
   "pt": "Eu daria uma nota menor para esta resposta porque ela não segue as instruções.",
-  "tema": "Entrevista"
+  "tema": "Entrevista",
+  "b": 1
  },
  {
   "id": "tr07",
   "en": "Lemme think about that for a second.",
   "pt": "Deixa eu pensar nisso um segundo.",
-  "tema": "Entrevista"
+  "tema": "Entrevista",
+  "b": 1
  },
  {
   "id": "tr08",
   "en": "Sorry, could you say that again? I didn't quite catch it.",
   "pt": "Desculpa, você pode repetir? Não entendi direito.",
-  "tema": "Entrevista"
+  "tema": "Entrevista",
+  "b": 1
  },
  {
   "id": "tr09",
   "en": "Didja have any problems with the test task? — Not really, it was kinda easy.",
   "pt": "Você teve algum problema com a tarefa de teste? — Na verdade não, foi meio fácil.",
-  "tema": "Entrevista"
+  "tema": "Entrevista",
+  "b": 1
  },
  {
   "id": "tr10",
   "en": "I can start next week, and I can work about thirty hours a week.",
   "pt": "Posso começar semana que vem e consigo trabalhar umas trinta horas por semana.",
-  "tema": "Entrevista"
+  "tema": "Entrevista",
+  "b": 1
  },
  {
   "id": "ft01",
   "en": "I have a food delivery business. I take the food and deliver it to the customer.",
   "pt": "Eu tenho um delivery de comida. Eu pego a comida e entrego para o cliente.",
-  "tema": "Minhas frases"
+  "tema": "Minhas frases",
+  "b": 1
  },
  {
   "id": "ft02",
   "en": "I want to work remotely because I have free time in the afternoon. I also want to earn in dollars.",
   "pt": "Quero trabalhar remotamente porque tenho tempo livre à tarde. Também quero ganhar em dólar.",
-  "tema": "Minhas frases"
+  "tema": "Minhas frases",
+  "b": 1
  },
  {
   "id": "ft03",
   "en": "I'm good at customer service and I learn fast. I worked as a cashier for five years.",
   "pt": "Sou bom em atendimento ao cliente e aprendo rápido. Trabalhei como caixa por cinco anos.",
-  "tema": "Minhas frases"
+  "tema": "Minhas frases",
+  "b": 1
  },
  {
   "id": "ft04",
   "en": "I created the logo for Degusta and the social media posts. Now I only use Canva.",
   "pt": "Eu criei o logo da Degusta e os posts das redes sociais. Agora só uso o Canva.",
-  "tema": "Minhas frases"
+  "tema": "Minhas frases",
+  "b": 1
  },
  {
   "id": "ft05",
   "en": "One day, a customer got the wrong meal, so I gave the customer a coupon for the next order.",
   "pt": "Um dia, um cliente recebeu a refeição errada, então eu dei ao cliente um cupom para o próximo pedido.",
-  "tema": "Minhas frases"
+  "tema": "Minhas frases",
+  "b": 1
  },
  {
   "id": "er01",
   "en": "Yesterday I gave a discount to a regular customer.",
   "pt": "Ontem eu dei um desconto para um cliente fixo.",
   "tema": "Meus erros",
-  "foco": "Passado (gave, used, created)"
+  "foco": "Passado (gave, used, created)",
+  "b": 1
  },
  {
   "id": "er02",
   "en": "Last year I used Photoshop, but now I only use Canva.",
   "pt": "Ano passado eu usava o Photoshop, mas agora só uso o Canva.",
   "tema": "Meus erros",
-  "foco": "Passado (gave, used, created)"
+  "foco": "Passado (gave, used, created)",
+  "b": 1
  },
  {
   "id": "er03",
   "en": "Last month I created a new menu for Degusta.",
   "pt": "Mês passado eu criei um cardápio novo para a Degusta.",
   "tema": "Meus erros",
-  "foco": "Passado (gave, used, created)"
+  "foco": "Passado (gave, used, created)",
+  "b": 1
  },
  {
   "id": "er04",
   "en": "She starts work at eight, and she doesn't stop until six.",
   "pt": "Ela começa a trabalhar às oito e não para até as seis.",
   "tema": "Meus erros",
-  "foco": "Presente com S (she starts / she doesn't)"
+  "foco": "Presente com S (she starts / she doesn't)",
+  "b": 1
  },
  {
   "id": "er05",
   "en": "The customer orders on the app and gets a message when the food leaves.",
   "pt": "O cliente pede pelo app e recebe uma mensagem quando a comida sai.",
   "tema": "Meus erros",
-  "foco": "Presente com S (she starts / she doesn't)"
+  "foco": "Presente com S (she starts / she doesn't)",
+  "b": 1
  },
  {
   "id": "er06",
   "en": "We only deliver in Araruama.",
   "pt": "Nós só entregamos em Araruama.",
   "tema": "Meus erros",
-  "foco": "\"Only\" antes do verbo"
+  "foco": "\"Only\" antes do verbo",
+  "b": 1
  },
  {
   "id": "er07",
   "en": "Customers buy the food. Workers prepare it and deliver it.",
   "pt": "Os clientes compram a comida. Os funcionários preparam e entregam.",
   "tema": "Meus erros",
-  "foco": "Customers × workers"
+  "foco": "Customers × workers",
+  "b": 1
  },
  {
   "id": "er08",
   "en": "I want to talk to people who work in AI.",
   "pt": "Quero conversar com pessoas que trabalham com IA.",
   "tema": "Meus erros",
-  "foco": "People who work"
+  "foco": "People who work",
+  "b": 1
  },
  {
   "id": "er09",
   "en": "People who work from home need a lot of discipline.",
   "pt": "Pessoas que trabalham de casa precisam de muita disciplina.",
   "tema": "Meus erros",
-  "foco": "People who work"
+  "foco": "People who work",
+  "b": 1
  },
  {
   "id": "cp01",
   "en": "I'm running out of patience with myself, and I need to slow down.",
   "pt": "Estou perdendo a paciência comigo mesmo e preciso desacelerar.",
-  "tema": "Conversa profunda"
+  "tema": "Conversa profunda",
+  "b": 2
  },
  {
   "id": "cp02",
   "en": "I turned down a good opportunity because I was scared.",
   "pt": "Recusei uma boa oportunidade porque estava com medo.",
-  "tema": "Conversa profunda"
+  "tema": "Conversa profunda",
+  "b": 2
  },
  {
   "id": "cp03",
   "en": "Even though I was tired, I kept going, because it mattered to me.",
   "pt": "Mesmo cansado, continuei, porque aquilo importava para mim.",
-  "tema": "Conversa profunda"
+  "tema": "Conversa profunda",
+  "b": 2
  },
  {
   "id": "cp04",
   "en": "I'm really looking forward to talking to you again.",
   "pt": "Estou muito ansioso para conversar com você de novo.",
-  "tema": "Conversa profunda"
+  "tema": "Conversa profunda",
+  "b": 2
  },
  {
   "id": "cp05",
   "en": "I don't want to be perfect. I want to be reliable.",
   "pt": "Não quero ser perfeito. Quero ser confiável.",
-  "tema": "Conversa profunda"
+  "tema": "Conversa profunda",
+  "b": 2
  },
  {
   "id": "cp06",
   "en": "I realized I was trying to please everyone.",
   "pt": "Percebi que estava tentando agradar todo mundo.",
-  "tema": "Conversa profunda"
+  "tema": "Conversa profunda",
+  "b": 2
  },
  {
   "id": "cp07",
   "en": "I've been trying to figure out what I really want.",
   "pt": "Tenho tentado descobrir o que eu realmente quero.",
-  "tema": "Conversa profunda"
+  "tema": "Conversa profunda",
+  "b": 2
  },
  {
   "id": "vd01",
   "en": "We're running out of time, so let me show you the best option.",
   "pt": "Nosso tempo está acabando, então deixa eu te mostrar a melhor opção.",
-  "tema": "Vendas"
+  "tema": "Vendas",
+  "b": 2
  },
  {
   "id": "vd02",
   "en": "If they turn down the offer, I ask what's stopping them.",
   "pt": "Se recusam a oferta, eu pergunto o que está impedindo.",
-  "tema": "Vendas"
+  "tema": "Vendas",
+  "b": 2
  },
  {
   "id": "vd03",
   "en": "Our delivery is fast and reliable, so you don't have to worry.",
   "pt": "Nossa entrega é rápida e confiável, então você não precisa se preocupar.",
-  "tema": "Vendas"
+  "tema": "Vendas",
+  "b": 2
  },
  {
   "id": "vd04",
   "en": "The promotion ends on Friday, so that's the deadline.",
   "pt": "A promoção acaba na sexta, então esse é o prazo.",
-  "tema": "Vendas"
+  "tema": "Vendas",
+  "b": 2
  },
  {
   "id": "vd05",
   "en": "Even though it costs a little more, it saves you time.",
   "pt": "Mesmo custando um pouco mais, economiza seu tempo.",
-  "tema": "Vendas"
+  "tema": "Vendas",
+  "b": 2
  },
  {
   "id": "vd06",
   "en": "You might as well try it once and see.",
   "pt": "Não custa nada testar uma vez e ver.",
-  "tema": "Vendas"
+  "tema": "Vendas",
+  "b": 2
  },
  {
   "id": "tr11",
   "en": "I look forward to hearing from you.",
   "pt": "Fico no aguardo do seu retorno.",
-  "tema": "Entrevista"
+  "tema": "Entrevista",
+  "b": 2
  },
  {
   "id": "tr12",
   "en": "The deadline is Friday, and I always deliver on time.",
   "pt": "O prazo é sexta, e eu sempre entrego no prazo.",
-  "tema": "Entrevista"
+  "tema": "Entrevista",
+  "b": 2
  },
  {
   "id": "er10",
   "en": "I've been working in sales for three years.",
   "pt": "Trabalho com vendas há três anos.",
   "tema": "Meus erros",
-  "foco": "Há X tempo, ainda faço (have been + -ing + for)"
+  "foco": "Há X tempo, ainda faço (have been + -ing + for)",
+  "b": 2
  },
  {
   "id": "er11",
   "en": "I've been studying English every day.",
   "pt": "Tenho estudado inglês todo dia.",
   "tema": "Meus erros",
-  "foco": "Há X tempo, ainda faço (have been + -ing + for)"
+  "foco": "Há X tempo, ainda faço (have been + -ing + for)",
+  "b": 2
  },
  {
   "id": "er12",
   "en": "Have you ever worked with AI?",
   "pt": "Você já trabalhou com IA?",
   "tema": "Meus erros",
-  "foco": "Já fez alguma vez? (have you ever)"
+  "foco": "Já fez alguma vez? (have you ever)",
+  "b": 2
  },
  {
   "id": "er13",
   "en": "I've never worked with AI, but I've been learning about it.",
   "pt": "Nunca trabalhei com IA, mas tenho aprendido sobre isso.",
   "tema": "Meus erros",
-  "foco": "Já fez alguma vez? (have you ever)"
+  "foco": "Já fez alguma vez? (have you ever)",
+  "b": 2
  },
  {
   "id": "er14",
   "en": "If I had more time, I would study more.",
   "pt": "Se eu tivesse mais tempo, estudaria mais.",
   "tema": "Meus erros",
-  "foco": "Hipótese (if I had…, I would…)"
+  "foco": "Hipótese (if I had…, I would…)",
+  "b": 2
  },
  {
   "id": "er15",
   "en": "If I had more experience, I would apply for bigger jobs.",
   "pt": "Se eu tivesse mais experiência, me candidataria a vagas maiores.",
   "tema": "Meus erros",
-  "foco": "Hipótese (if I had…, I would…)"
+  "foco": "Hipótese (if I had…, I would…)",
+  "b": 2
  },
  {
   "id": "er16",
   "en": "Yesterday I forgot to answer a customer.",
   "pt": "Ontem eu esqueci de responder um cliente.",
   "tema": "Meus erros",
-  "foco": "Answer / customer"
+  "foco": "Answer / customer",
+  "b": 2
  },
  {
   "id": "er17",
   "en": "When I stopped trying to please everyone, I felt free.",
   "pt": "Quando parei de tentar agradar todo mundo, me senti livre.",
   "tema": "Meus erros",
-  "foco": "Realize / please"
+  "foco": "Realize / please",
+  "b": 2
  }
 ]

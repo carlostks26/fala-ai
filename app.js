@@ -146,21 +146,25 @@ function clearRec() { if (rec) { rec.onstop = null; rec.stop(); rec.stream.getTr
 /* ---------- sessão ---------- */
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function startSession(mode) {
-  const t = today(), cards = allCards();
+  const t = today(), cards = allCards(), limit = mode === 'dificil' ? 300 : 0;
   let q = cards.filter(c => S.srs[c.id] && S.srs[c.id].due <= t).sort((a, b) => S.srs[a.id].due - S.srs[b.id].due);
-  if (mode === 'normal') q = q.concat(cards.filter(c => !S.srs[c.id]).slice(0, Math.max(0, S.cfg.novos - day().novos)));
+  // novas antes das revisões; importadas e baralho mais recente na frente
+  const recente = c => c.audio ? c.b || 0 : Infinity;
+  if (mode === 'normal') q = cards.filter(c => !S.srs[c.id]).sort((a, b) => recente(b) === recente(a) ? 0 : recente(b) - recente(a))
+    .slice(0, Math.max(0, S.cfg.novos - day().novos)).concat(q);
   if (!q.length) {
     q = shuffle(cards.filter(c => S.srs[c.id])).slice(0, 15);
     if (!q.length) return toast('Ainda não há frases estudadas. Comece pela sessão normal.');
     if (mode !== 'extra') toast(mode === 'dificil' ? 'Nenhuma revisão vencida: treino livre com frases que você já viu.' : 'Tudo em dia! Treino livre com frases que você já viu.');
     mode = 'extra';
   }
-  sess = {mode, queue: q.map(c => c.id), total: q.length, done: 0, card: null};
+  sess = {mode, limit, sec: 0, queue: q.map(c => c.id), total: q.length, done: 0, card: null};
   if (history.state?.s !== 1) history.pushState({s: 1}, '');
   nextCard();
 }
 function nextCard() {
   clearRec(); stopAudio();
+  if (sess.limit && sess.sec >= sess.limit) sess.queue = []; // dia difícil: acabou o tempo, o resto fica para depois
   const id = sess.queue.shift();
   const card = id && allCards().find(c => c.id === id);
   if (!card) { sess.card = null; save(); render(); return; }
@@ -196,8 +200,8 @@ function endSession() { clearRec(); stopAudio(); sess = null; save(); view = 'ho
 
 setInterval(() => {
   if (!sess?.card || document.visibilityState !== 'visible') return;
-  const d = day(); d.sec++;
-  if (d.sec === 300 && sess.mode === 'dificil') toast('5 minutos feitos! Sequência garantida.');
+  const d = day(); d.sec++; sess.sec++;
+  if (sess.limit && sess.sec === sess.limit) toast('5 minutos feitos! Termine só esta frase.');
   if (d.sec === S.cfg.meta * 60) toast(`Meta de ${S.cfg.meta} min batida! 🎉`);
   if (d.sec % 10 === 0) save();
   const el = $('#clock'); if (el) el.textContent = clock(d.sec);
@@ -226,7 +230,8 @@ function homeView() {
   ${installEvt ? '<button class="btn ghost" data-act="install">Instalar na tela inicial</button>' : ''}`;
 }
 function topBar() {
-  const pct = Math.round(100 * sess.done / Math.max(1, sess.done + sess.queue.length + (sess.card ? 1 : 0)));
+  const part = sess.done / Math.max(1, sess.done + sess.queue.length + (sess.card ? 1 : 0));
+  const pct = Math.round(100 * Math.min(1, Math.max(part, sess.limit ? sess.sec / sess.limit : 0)));
   return `<div class="top"><button class="icon" data-act="exit" aria-label="Sair da sessão">✕</button>
     <div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div><span class="clock" id="clock">${clock(dayOf(today()).sec)}</span></div>`;
 }
@@ -273,11 +278,13 @@ function cardView() {
     <div class="rate">${['Errei', 'Difícil', 'Bom', 'Fácil'].map((l, g) => `<button class="r r${g} ${g === sug ? 'sug' : ''}" data-act="rate" data-g="${g}">${l}<small>${sess.mode === 'extra' ? (g ? '' : 'repete') : fmtIvl(next(S.srs[c.id], g).ivl)}</small></button>`).join('')}</div>`;
 }
 function doneView() {
-  const sec = dayOf(today()).sec, falta = 300 - sec;
+  const t = today(), sec = dayOf(t).sec, falta = 300 - sec;
+  const resta = allCards().filter(c => S.srs[c.id] && S.srs[c.id].due <= t).length;
   return `<div class="done"><b>✓</b><h2>Sessão concluída!</h2>
     <p>${sess.done} ${sess.done === 1 ? 'cartão' : 'cartões'} · ${Math.floor(sec / 60)} min hoje</p>
-    ${falta > 0 ? `<p class="muted">Faltam ${Math.ceil(falta / 60)} min para garantir a sequência de hoje.</p>` : ''}</div>
-    <button class="btn pri" data-act="start" data-mode="extra">Continuar: treino livre</button>
+    ${falta > 0 ? `<p class="muted">Faltam ${Math.ceil(falta / 60)} min para garantir a sequência de hoje.</p>` : ''}
+    ${resta ? `<p class="muted">${resta === 1 ? 'Ficou 1 revisão' : `Ficaram ${resta} revisões`} para depois. Pode parar por aqui.</p>` : ''}</div>
+    ${resta ? '<button class="btn" data-act="start" data-mode="dificil">Fazer mais 5 min</button>' : '<button class="btn pri" data-act="start" data-mode="extra">Continuar: treino livre</button>'}
     <button class="btn" data-act="exit">Voltar ao início</button>`;
 }
 function status(c) {
@@ -346,6 +353,7 @@ function guiaView() {
     <li><b>Shadowing:</b> repita junto com o áudio (veja abaixo).</li>
     <li><b>Como foi?</b> Sua nota decide quando a frase volta.</li>
   </ol>
+  <p class="muted">As frases novas vêm primeiro; as revisões vêm depois.</p>
   <h3>As notas</h3>
   <ul>
     <li><b>Errei:</b> volta ainda nesta sessão.</li>
