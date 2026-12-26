@@ -69,7 +69,7 @@ button{cursor:pointer}
 .rec{min-height:48px;padding:0 18px;border:0;border-radius:24px;background:var(--bad);color:#fff;font-weight:800}
 .rec.on{animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.6}}
-textarea,input[type=search],select{width:100%;padding:12px 14px;border:2px solid var(--line);border-radius:14px;background:var(--bg);font-size:17px}
+textarea,input[type=search],#conta input:not([type=checkbox]),select{width:100%;padding:12px 14px;border:2px solid var(--line);border-radius:14px;background:var(--bg);font-size:17px}
 textarea:focus,input:focus,select:focus{border-color:var(--blue);outline:0}
 .result{border-radius:16px;padding:14px;margin:6px 0 14px;background:var(--card)}
 .result>b{display:block;font-size:20px;font-weight:900;margin-bottom:6px}
@@ -106,7 +106,11 @@ summary{font-weight:800;cursor:pointer;min-height:28px}
 .tag.hoje{background:var(--pri);color:#fff}
 .del{border:0;background:none;color:var(--bad);font-size:13px;font-weight:800;min-height:32px;padding:0}
 label.f{display:block;font-weight:800;margin:14px 0}
-label.f select{margin-top:6px;font-weight:600}
+label.f select,label.f input{margin-top:6px;font-weight:600}
+label.ver{display:flex;align-items:center;gap:10px;min-height:44px}
+label.ver input{width:20px;height:20px}
+.err{color:var(--bad);font-weight:700;margin:6px 0}
+.err:empty{display:none}
 
 #nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:2px solid var(--line)}
 #nav button{flex:1;max-width:180px;min-height:48px;border:0;border-radius:12px;background:none;font-weight:800;color:var(--mut)}

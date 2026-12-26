@@ -1,7 +1,7 @@
 // Guarda o app e os áudios no celular para funcionar sem internet.
 // Ao publicar uma versão nova, aumente o número em V.
-const V = 'fala-ai-8';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'deck.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const V = 'fala-ai-9';
+const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'sync.js', 'deck.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(V);

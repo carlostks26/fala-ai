@@ -10,7 +10,7 @@ const dayNum = d => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate
 const today = () => dayNum(new Date());
 
 /* ---------- estado salvo ---------- */
-const blank = () => ({v: 1, srs: {}, custom: [], days: {}, cfg: {voz: 'alternar', novos: 10, meta: 30}});
+const blank = () => ({v: 1, srs: {}, custom: [], gone: {}, days: {}, cfgAt: 0, cfg: {voz: 'alternar', novos: 10, meta: 30}});
 const fix = raw => { const b = blank(); return {...b, ...raw, cfg: {...b.cfg, ...(raw.cfg || {})}}; };
 let S;
 try { const raw = JSON.parse(localStorage.getItem(KEY) || 'null'); S = raw ? fix(raw) : blank(); } catch { S = blank(); }
@@ -20,6 +20,12 @@ function save() {
 }
 const dayOf = n => S.days[n] || {sec: 0, novos: 0};
 const day = () => S.days[today()] || (S.days[today()] = {sec: 0, novos: 0});
+const DEV = Sync.aparelho();
+function conta1(k) { // soma no total do dia e no contador deste aparelho
+  const d = day(), m = (d.by ||= {})[DEV] ||= {sec: 0, novos: 0};
+  d[k]++; m[k]++;
+  return d;
+}
 
 let DECK = [], sess = null, view = 'home', rate = 1, installEvt = null;
 const allCards = () => DECK.concat(S.custom);
@@ -167,7 +173,7 @@ function nextCard() {
   if (sess.stop || sess.limit && sess.sec >= sess.limit) sess.queue = []; // bateu a meta ou os 5 min: o resto fica para depois
   const id = sess.queue.shift();
   const card = id && allCards().find(c => c.id === id);
-  if (!card) { sess.card = null; save(); render(); return; }
+  if (!card) { sess.card = null; save(); render(); syncEm(1); return; }
   const v = S.cfg.voz;
   sess.card = card; sess.phase = 'ouvir'; sess.res = null;
   sess.voice = !card.audio ? 'tts' : v === 'm' || v === 'h' ? v : S.srs[card.id] && Math.random() < 0.4 ? 'h' : 'm';
@@ -191,16 +197,16 @@ function check(skip) {
 }
 function rateCard(g) {
   const c = sess.card, prev = S.srs[c.id];
-  if (sess.mode !== 'extra') { if (!prev) day().novos++; S.srs[c.id] = next(prev, g); save(); }
+  if (sess.mode !== 'extra') { if (!prev) conta1('novos'); S.srs[c.id] = {...next(prev, g), at: Date.now()}; save(); syncEm(20); }
   sess.done++;
   if (g === 0) sess.queue.push(c.id);
   nextCard();
 }
-function endSession() { clearRec(); stopAudio(); sess = null; save(); view = 'home'; render(); }
+function endSession() { clearRec(); stopAudio(); sess = null; save(); view = 'home'; render(); syncEm(1); }
 
 setInterval(() => {
   if (!sess?.card || document.visibilityState !== 'visible') return;
-  const d = day(); d.sec++; sess.sec++;
+  const d = conta1('sec'); sess.sec++;
   if (sess.limit && sess.sec === sess.limit) toast('5 minutos feitos! Termine só esta frase.');
   if (d.sec === S.cfg.meta * 60) {
     sess.stop = true;
@@ -210,7 +216,8 @@ setInterval(() => {
   if (d.sec % 10 === 0) save();
   const el = $('#clock'); if (el) el.textContent = clock(d.sec);
 }, 1000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { save(); sync(); } else if (Date.now() - syncAt > 60000) sync(); });
+addEventListener('online', () => sync());
 
 /* ---------- telas ---------- */
 function homeView() {
@@ -231,6 +238,7 @@ function homeView() {
   <div class="counts"><div><b>${due}</b><span>para revisar</span></div><div><b>${novas}</b><span>frases novas hoje</span></div></div>
   <button class="btn pri big" data-act="start" data-mode="normal">Começar sessão</button>
   <button class="btn" data-act="start" data-mode="dificil">Dia difícil · 5 min<small>Só revisões vencidas. Mantém a sequência.</small></button>
+  ${Sync.conta() ? '' : '<button class="btn ghost" data-act="go" data-v="ajustes">Entrar na conta ou criar uma</button>'}
   ${installEvt ? '<button class="btn ghost" data-act="install">Instalar na tela inicial</button>' : ''}`;
 }
 function topBar() {
@@ -316,14 +324,35 @@ function frasesView() {
   <p class="muted">${allCards().length} frases · ${allCards().filter(c => S.srs[c.id]).length} já estudadas</p>
   <div id="list">${listHTML('')}</div>`;
 }
+function contaView() {
+  const c = Sync.conta();
+  return c ? `<h3>Conta</h3>
+  <p>Conectado como <b>${esc(c.nick)}</b></p>
+  <p class="muted" id="syncinfo">${esc(syncTxt)}</p>
+  <button class="btn" data-act="sync">Sincronizar agora</button>
+  <button class="btn ghost" data-act="logout">Sair da conta</button>`
+  : `<h3>Conta</h3>
+  <p class="muted">Entre com o mesmo nick em cada aparelho para continuar de onde parou. O progresso que já está aqui vai junto.</p>
+  <form id="conta">
+    <label class="f">Nick<input id="nick" name="username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" required></label>
+    <label class="f">Senha<input id="senha" name="password" type="password" autocomplete="current-password" minlength="6" required></label>
+    <label class="ver"><input type="checkbox" id="versenha"> Mostrar senha</label>
+    <p class="err" id="contaerr" role="alert"></p>
+    <button class="btn pri" value="entrar">Entrar</button>
+    <button class="btn" value="criar">Criar conta</button>
+  </form>
+  <p class="muted">Anote a senha: não dá para recuperar. Use uma só para este app.</p>`;
+}
 function ajustesView() {
   const opt = (vals, cur, fmt) => vals.map(([v, l]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${l}</option>`).join('');
   return `<h2>Ajustes</h2>
+  ${contaView()}
+  <h3>Treino</h3>
   <label class="f">Voz <span class="muted">(alternar: Michael nas frases novas, às vezes Heart nas revisões)</span><select id="cfg-voz">${opt([['alternar', 'Alternar Michael e Heart'], ['m', 'Só Michael'], ['h', 'Só Heart']], S.cfg.voz)}</select></label>
   <label class="f">Frases novas por dia<select id="cfg-novos">${opt([5, 10, 15, 20].map(n => [n, n]), S.cfg.novos)}</select></label>
   <label class="f">Meta diária<select id="cfg-meta">${opt([15, 20, 30, 45, 60].map(n => [n, n + ' min']), S.cfg.meta)}</select></label>
   <h3>Backup</h3>
-  <p class="muted">Seu progresso fica salvo só neste celular. Baixe um backup de vez em quando, principalmente antes de limpar dados do Chrome.</p>
+  <p class="muted">${Sync.conta() ? 'Seu progresso já fica guardado na sua conta. O backup é uma cópia extra.' : 'Sem conta, seu progresso fica salvo só neste aparelho. Baixe um backup de vez em quando, principalmente antes de limpar dados do Chrome.'}</p>
   <button class="btn" data-act="export">Baixar backup</button>
   <label class="btn">Restaurar backup<input type="file" id="restore" accept=".json,application/json" hidden></label>`;
 }
@@ -424,7 +453,7 @@ function importCards() {
     S.custom.push({id: 'u' + Date.now().toString(36) + i, en, pt: pt.join(' | '), tema: 'Importadas'});
     n++;
   });
-  save(); render();
+  save(); render(); syncEm(1);
   toast(n ? `${n} ${n === 1 ? 'frase importada' : 'frases importadas'}${dup ? ` (${dup} ${dup === 1 ? 'repetida ignorada' : 'repetidas ignoradas'})` : ''}.` : dup ? 'Essas frases já estão no app.' : 'Nada para importar.');
 }
 function mergeDeck() {
@@ -451,9 +480,66 @@ async function restoreBackup(file) {
   try {
     const raw = JSON.parse(await file.text());
     if (!raw || typeof raw.srs !== 'object' || typeof raw.days !== 'object') throw 0;
-    if (!await ask('Restaurar este backup? O progresso atual deste celular será substituído.', 'Restaurar')) return;
-    S = fix(raw); mergeDeck(); render(); toast('Backup restaurado.');
+    if (!await ask(Sync.conta() ? 'Restaurar este backup? Ele será juntado com o progresso da sua conta; onde houver diferença, vale o mais recente.' : 'Restaurar este backup? O progresso atual deste aparelho será substituído.', 'Restaurar')) return;
+    S = fix(raw); mergeDeck(); render(); toast('Backup restaurado.'); syncEm(1);
   } catch { toast('Esse arquivo não é um backup do Fala Aí.'); }
+}
+
+/* ---------- conta e sincronização ---------- */
+let syncT = null, syncAt = 0, syncing = null, syncTxt = 'Ainda não sincronizado nesta visita.';
+function syncEm(s) { // agenda; um pedido mais urgente adianta o que já estava marcado
+  if (!Sync.conta()) return;
+  const t = Date.now() + s * 1000;
+  if (syncT && syncT.t <= t) return;
+  clearTimeout(syncT?.id);
+  syncT = {t, id: setTimeout(() => sync(), s * 1000)};
+}
+function sync() {
+  if (!Sync.conta()) return Promise.resolve();
+  if (syncing) { syncT = null; syncing.then(() => syncEm(1)); return syncing; }
+  clearTimeout(syncT?.id); syncT = null;
+  return syncing = (async () => {
+    let mudou = false;
+    try {
+      await Sync.sincronizar(nuvem => {
+        if (nuvem) {
+          const antes = JSON.stringify([allDue(), S.cfg, S.days]);
+          S = fix(Sync.junta(nuvem, S)); mergeDeck();
+          mudou = antes !== JSON.stringify([allDue(), S.cfg, S.days]);
+        }
+        return S;
+      });
+      syncAt = Date.now();
+      syncTxt = `Sincronizado às ${new Date().toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'})}.`;
+    } catch (e) {
+      syncTxt = e.code === 'REDE' ? 'Sem internet agora. O progresso está salvo aqui e será enviado quando a conexão voltar.' : e.code === 'LOGIN' ? e.message : 'Não consegui sincronizar agora. O progresso está salvo aqui; vou tentar de novo.';
+    }
+    syncing = null;
+    if ($('#syncinfo')) $('#syncinfo').textContent = syncTxt;
+    if (mudou && !sess && (view === 'home' || view === 'ajustes' && Sync.conta())) render();
+  })();
+}
+const allDue = () => allCards().map(c => [c.id, S.srs[c.id]?.due]);
+async function login(nova) {
+  const err = $('#contaerr'), bts = document.querySelectorAll('#conta button'), nick = $('#nick').value, senha = $('#senha').value;
+  err.textContent = ''; bts.forEach(b => b.disabled = true);
+  try {
+    const c = await Sync.entrar(nick, senha, nova), dono = Sync.dono();
+    if (!nova && dono && dono.uid !== c.uid) {
+      if (!await ask(`Este aparelho tem o progresso de "${dono.nick}". Ao entrar como "${c.nick}", ele sai daqui e entra o de "${c.nick}".`, 'Trocar')) return;
+      S = blank(); save();
+    }
+    Sync.usar(c); syncTxt = 'Sincronizando…'; render();
+    toast(nova ? 'Conta criada!' : `Bem-vindo de volta, ${c.nick}!`);
+    await sync();
+  } catch (e) { if ($('#contaerr')) $('#contaerr').textContent = e.message; }
+  finally { bts.forEach(b => b.disabled = false); }
+}
+async function logout() {
+  await sync();
+  const ok = syncTxt.startsWith('Sincronizado');
+  if (!await ask(ok ? 'Sair da conta neste aparelho? Seu progresso está guardado na conta.' : 'Não consegui enviar o progresso mais recente. Ele continua neste aparelho, mas só vai para a conta quando você entrar de novo aqui. Sair mesmo assim?', 'Sair')) return;
+  Sync.sair(); render(); toast('Você saiu da conta.');
 }
 
 /* ---------- eventos ---------- */
@@ -472,7 +558,9 @@ const ACT = {
   compare: () => compare(),
   rate: b => rateCard(+b.dataset.g),
   import: () => importCards(),
-  del: async b => { if (!await ask('Remover esta frase e o progresso dela?', 'Remover')) return; S.custom = S.custom.filter(c => c.id !== b.dataset.id); delete S.srs[b.dataset.id]; save(); render(); },
+  del: async b => { if (!await ask('Remover esta frase e o progresso dela?', 'Remover')) return; S.custom = S.custom.filter(c => c.id !== b.dataset.id); delete S.srs[b.dataset.id]; S.gone[b.dataset.id] = Date.now(); save(); render(); syncEm(1); },
+  sync: () => { $('#syncinfo').textContent = 'Sincronizando…'; sync(); },
+  logout: () => logout(),
   export: () => exportBackup(),
   guide: () => showGuide(),
   install: async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; render(); }
@@ -480,10 +568,12 @@ const ACT = {
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACT[b.dataset.act](b, e); });
 document.addEventListener('keydown', e => { if (e.target.id === 'typed' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); check(false); } });
 document.addEventListener('input', e => { if (e.target.id === 'search') $('#list').innerHTML = listHTML(e.target.value); });
+document.addEventListener('submit', e => { if (e.target.id === 'conta') { e.preventDefault(); login(e.submitter?.value === 'criar'); } });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.id === 'versenha') $('#senha').type = t.checked ? 'text' : 'password';
   if (t.id === 'restore' && t.files[0]) restoreBackup(t.files[0]);
-  if (t.id.startsWith('cfg-')) { const k = t.id.slice(4); S.cfg[k] = k === 'voz' ? t.value : +t.value; save(); toast('Ajuste salvo.'); }
+  if (t.id.startsWith('cfg-')) { const k = t.id.slice(4); S.cfg[k] = k === 'voz' ? t.value : +t.value; S.cfgAt = Date.now(); save(); syncEm(1); toast('Ajuste salvo.'); }
 });
 addEventListener('popstate', () => { if (sess) endSession(); else { view = 'home'; render(); } });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (!sess && view === 'home') render(); });
@@ -491,7 +581,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = 
 /* ---------- início ---------- */
 fetch('deck.json', {cache: 'no-cache'}).then(r => r.json()).then(d => {
   DECK = d.map(c => ({...c, audio: true}));
-  mergeDeck(); render();
+  mergeDeck(); render(); sync();
 }).catch(() => { app.innerHTML = '<p class="center">Não consegui carregar as frases. Verifique a internet e abra o app de novo.</p>'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 navigator.storage?.persist?.();
