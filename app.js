@@ -113,7 +113,7 @@ function play(card, voice, onend) {
   player.src = `audio/${card.id}_${voice}.mp3`;
   player.defaultPlaybackRate = player.playbackRate = rate;
   player.onended = onend || null;
-  player.play().catch(() => toast('Toque no ▶ para ouvir.'));
+  player.play().catch(e => { if (e.name !== 'AbortError') toast('Toque no ▶ para ouvir.'); }); // AbortError: trocou de áudio antes de carregar
 }
 async function toggleRec() {
   if (rec) { rec.stop(); return; }
@@ -242,7 +242,7 @@ function chips(c) {
 function playRow(big) {
   const c = sess.card;
   return `<div class="playrow"><button class="play ${big ? '' : 'sm'}" data-act="play" aria-label="Ouvir a frase">▶</button>
-    <button class="pill ${rate < 1 ? 'on' : ''}" data-act="slow" aria-pressed="${rate < 1}">0,75x</button>
+    ${[0.75, 0.5].map(v => `<button class="pill ${rate === v ? 'on' : ''}" data-act="slow" data-v="${v}" aria-pressed="${rate === v}">${String(v).replace('.', ',')}x</button>`).join('')}
     ${c.audio ? `<button class="pill" data-act="voice">Voz: ${VOZ[sess.voice]}</button>` : '<span class="muted">voz do celular</span>'}</div>`;
 }
 function cardView() {
@@ -325,7 +325,7 @@ const SHADOW = `<h3>Shadowing: falar junto com o áudio</h3>
   <ol>
     <li><b>Ouça uma vez</b> lendo o texto. Repare onde a voz sobe e onde ela “corre”.</li>
     <li><b>Murmure junto (2x):</b> toque ▶ e acompanhe baixinho a melodia, mesmo sem acertar as palavras.</li>
-    <li><b>Fale junto em voz alta (2 a 3x):</b> colado na voz. Ficou para trás? Não pare: pule e alcance. Rápido demais? Use <b>0,75x</b> e depois volte ao normal.</li>
+    <li><b>Fale junto em voz alta (2 a 3x):</b> colado na voz. Ficou para trás? Não pare: pule e alcance. Rápido demais? Use <b>0,75x</b> ou <b>0,5x</b> e depois volte ao normal (toque de novo no botão).</li>
     <li><b>Sem o áudio:</b> fale sozinho imitando o mesmo ritmo.</li>
     <li><b>Grave e compare</b> (● Gravar → Comparar).</li>
   </ol>
@@ -454,7 +454,7 @@ const ACT = {
   start: b => startSession(b.dataset.mode),
   exit: () => endSession(),
   play: () => play(sess.card, sess.voice),
-  slow: () => { rate = rate < 1 ? 1 : 0.75; redraw(); play(sess.card, sess.voice); },
+  slow: b => { rate = rate === +b.dataset.v ? 1 : +b.dataset.v; redraw(); play(sess.card, sess.voice); },
   voice: () => { sess.voice = sess.voice === 'm' ? 'h' : 'm'; redraw(); play(sess.card, sess.voice); },
   check: () => check(false),
   skip: () => check(true),
