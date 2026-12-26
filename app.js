@@ -164,7 +164,7 @@ function startSession(mode) {
 }
 function nextCard() {
   clearRec(); stopAudio();
-  if (sess.limit && sess.sec >= sess.limit) sess.queue = []; // dia difícil: acabou o tempo, o resto fica para depois
+  if (sess.stop || sess.limit && sess.sec >= sess.limit) sess.queue = []; // bateu a meta ou os 5 min: o resto fica para depois
   const id = sess.queue.shift();
   const card = id && allCards().find(c => c.id === id);
   if (!card) { sess.card = null; save(); render(); return; }
@@ -202,7 +202,11 @@ setInterval(() => {
   if (!sess?.card || document.visibilityState !== 'visible') return;
   const d = day(); d.sec++; sess.sec++;
   if (sess.limit && sess.sec === sess.limit) toast('5 minutos feitos! Termine só esta frase.');
-  if (d.sec === S.cfg.meta * 60) toast(`Meta de ${S.cfg.meta} min batida! 🎉`);
+  if (d.sec === S.cfg.meta * 60) {
+    sess.stop = true;
+    toast(`Meta de ${S.cfg.meta} min batida! 🎉 Termine só esta frase.`);
+    const f = $('#fim'); if (f) f.hidden = false;
+  }
   if (d.sec % 10 === 0) save();
   const el = $('#clock'); if (el) el.textContent = clock(d.sec);
 }, 1000);
@@ -245,7 +249,9 @@ function playRow(big) {
     ${[0.75, 0.5].map(v => `<button class="pill ${rate === v ? 'on' : ''}" data-act="slow" data-v="${v}" aria-pressed="${rate === v}">${String(v).replace('.', ',')}x</button>`).join('')}
     ${c.audio ? `<button class="pill" data-act="voice">Voz: ${VOZ[sess.voice]}</button>` : '<span class="muted">voz do celular</span>'}</div>`;
 }
-function cardView() {
+const cardView = () => `${faseView()}
+    <button class="btn" id="fim" data-act="finish" ${dayOf(today()).sec >= S.cfg.meta * 60 ? '' : 'hidden'}>Concluir por hoje</button>`;
+function faseView() {
   const c = sess.card;
   if (sess.phase === 'ouvir') return `${topBar()}${chips(c)}
     <h2 class="q">Ouça e digite o que entendeu</h2>${playRow(true)}
@@ -280,12 +286,14 @@ function cardView() {
 function doneView() {
   const t = today(), sec = dayOf(t).sec, falta = 300 - sec;
   const resta = allCards().filter(c => S.srs[c.id] && S.srs[c.id].due <= t).length;
-  return `<div class="done"><b>✓</b><h2>Sessão concluída!</h2>
+  const bateu = sec >= S.cfg.meta * 60;
+  const mais = !resta ? ['extra', 'Continuar: treino livre'] : sess.limit ? ['dificil', 'Fazer mais 5 min'] : ['normal', 'Continuar estudando'];
+  return `<div class="done"><b>✓</b><h2>${bateu ? 'Meta batida!' : 'Sessão concluída!'}</h2>
     <p>${sess.done} ${sess.done === 1 ? 'cartão' : 'cartões'} · ${Math.floor(sec / 60)} min hoje</p>
     ${falta > 0 ? `<p class="muted">Faltam ${Math.ceil(falta / 60)} min para garantir a sequência de hoje.</p>` : ''}
     ${resta ? `<p class="muted">${resta === 1 ? 'Ficou 1 revisão' : `Ficaram ${resta} revisões`} para depois. Pode parar por aqui.</p>` : ''}</div>
-    ${resta ? '<button class="btn" data-act="start" data-mode="dificil">Fazer mais 5 min</button>' : '<button class="btn pri" data-act="start" data-mode="extra">Continuar: treino livre</button>'}
-    <button class="btn" data-act="exit">Voltar ao início</button>`;
+    <button class="btn pri" data-act="exit">Voltar ao início</button>
+    <button class="btn" data-act="start" data-mode="${mais[0]}">${mais[1]}</button>`;
 }
 function status(c) {
   const s = S.srs[c.id], d = s && s.due - today();
@@ -453,6 +461,7 @@ const ACT = {
   go: b => { if (b.dataset.v !== view) { view = b.dataset.v; if (view !== 'home' && history.state?.s !== 1) history.pushState({s: 1}, ''); } render(); window.scrollTo(0, 0); },
   start: b => startSession(b.dataset.mode),
   exit: () => endSession(),
+  finish: () => { sess.stop = true; nextCard(); },
   play: () => play(sess.card, sess.voice),
   slow: b => { rate = rate === +b.dataset.v ? 1 : +b.dataset.v; redraw(); play(sess.card, sess.voice); },
   voice: () => { sess.voice = sess.voice === 'm' ? 'h' : 'm'; redraw(); play(sess.card, sess.voice); },

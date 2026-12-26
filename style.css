@@ -23,6 +23,7 @@ button{cursor:pointer}
 .btn.big{min-height:60px;font-size:19px}
 .btn.ghost{border-color:transparent;box-shadow:none;color:var(--mut);min-height:44px}
 .btn[disabled]{opacity:.45}
+.btn[hidden]{display:none}
 
 /* inicio */
 .top-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
