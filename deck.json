@@ -414,5 +414,119 @@
   "tema": "Meus erros",
   "foco": "Realize / please",
   "b": 2
+ },
+ {
+  "id": "cp08",
+  "en": "It took me years to get over it.",
+  "pt": "Levei anos para superar isso.",
+  "tema": "Conversa profunda",
+  "b": 3
+ },
+ {
+  "id": "cp09",
+  "en": "I'm slowly getting over my fear of speaking.",
+  "pt": "Estou superando aos poucos meu medo de falar.",
+  "tema": "Conversa profunda",
+  "b": 3
+ },
+ {
+  "id": "cp10",
+  "en": "I regret not telling you the truth.",
+  "pt": "Eu me arrependo de não ter te contado a verdade.",
+  "tema": "Conversa profunda",
+  "b": 3
+ },
+ {
+  "id": "cp11",
+  "en": "I don't regret starting my own business.",
+  "pt": "Não me arrependo de ter começado meu próprio negócio.",
+  "tema": "Conversa profunda",
+  "b": 3
+ },
+ {
+  "id": "cp12",
+  "en": "To tell you the truth, I was scared.",
+  "pt": "Para falar a verdade, eu estava com medo.",
+  "tema": "Conversa profunda",
+  "b": 3
+ },
+ {
+  "id": "cp13",
+  "en": "It takes time to trust someone.",
+  "pt": "Leva tempo para confiar em alguém.",
+  "tema": "Conversa profunda",
+  "b": 3
+ },
+ {
+  "id": "vd07",
+  "en": "It's worth paying a little more for quality.",
+  "pt": "Vale a pena pagar um pouco mais por qualidade.",
+  "tema": "Vendas",
+  "b": 3
+ },
+ {
+  "id": "vd08",
+  "en": "It's not worth arguing with an angry customer.",
+  "pt": "Não vale a pena discutir com um cliente irritado.",
+  "tema": "Vendas",
+  "b": 3
+ },
+ {
+  "id": "vd09",
+  "en": "Now I feel comfortable talking to customers.",
+  "pt": "Agora me sinto à vontade para falar com clientes.",
+  "tema": "Vendas",
+  "b": 3
+ },
+ {
+  "id": "vd10",
+  "en": "Take your time. I want you to feel comfortable.",
+  "pt": "Sem pressa. Quero que você se sinta à vontade.",
+  "tema": "Vendas",
+  "b": 3
+ },
+ {
+  "id": "vd11",
+  "en": "I'll get back to you by tomorrow.",
+  "pt": "Te dou um retorno até amanhã.",
+  "tema": "Vendas",
+  "b": 3
+ },
+ {
+  "id": "tr13",
+  "en": "I need your answer by Friday.",
+  "pt": "Preciso da sua resposta até sexta.",
+  "tema": "Entrevista",
+  "b": 3
+ },
+ {
+  "id": "tr14",
+  "en": "This one is tricky, because both answers are good.",
+  "pt": "Esta é complicada, porque as duas respostas são boas.",
+  "tema": "Entrevista",
+  "b": 3
+ },
+ {
+  "id": "tr15",
+  "en": "Talking about money can be tricky.",
+  "pt": "Falar de dinheiro pode ser delicado.",
+  "tema": "Entrevista",
+  "b": 3
+ },
+ {
+  "id": "er18",
+  "en": "I used to be shy, but I've changed a lot.",
+  "pt": "Eu era tímido, mas mudei muito.",
+  "tema": "Meus erros",
+  "foco": "Antes era assim, hoje não (used to)",
+  "b": 3
+ },
+ {
+  "id": "er19",
+  "en": "I didn't use to talk about my feelings.",
+  "pt": "Eu não costumava falar dos meus sentimentos.",
+  "tema": "Meus erros",
+  "foco": "Antes era assim, hoje não (used to)",
+  "b": 3
  }
 ]
