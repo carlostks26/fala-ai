@@ -18,12 +18,12 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
   catch { toast('Não consegui salvar o progresso neste navegador.'); }
 }
-const dayOf = n => S.days[n] || {sec: 0, novos: 0};
-const day = () => S.days[today()] || (S.days[today()] = {sec: 0, novos: 0});
+const dayOf = n => S.days[n] || {sec: 0, novos: 0, frases: 0};
+const day = () => S.days[today()] || (S.days[today()] = {sec: 0, novos: 0, frases: 0});
 const DEV = Sync.aparelho();
 function conta1(k) { // soma no total do dia e no contador deste aparelho
   const d = day(), m = (d.by ||= {})[DEV] ||= {sec: 0, novos: 0};
-  d[k]++; m[k]++;
+  d[k] = (d[k] || 0) + 1; m[k] = (m[k] || 0) + 1;
   return d;
 }
 
@@ -96,15 +96,32 @@ function fmtIvl(d) {
 }
 
 /* ---------- sequência e semana ---------- */
+// além do tempo, o dia precisa de um mínimo de frases diferentes: 5 min pedem 2, 30 min pedem 5
+const REGRA = dayNum(new Date(2027, 0, 2)); // antes desta data não havia a contagem: vale só o tempo
+const minFrases = min => Math.max(2, Math.round(min / 6));
+const plural = n => `${n} ${n === 1 ? 'frase' : 'frases'}`;
+const faltam = n => `${n === 1 ? 'Falta' : 'Faltam'} ${plural(n)}`;
+function faltaFrases(min, n = today()) {
+  const f = dayOf(n).frases;
+  return n < REGRA || f === undefined ? 0 : Math.max(0, minFrases(min) - f);
+}
+const valeu = (min, n = today()) => dayOf(n).sec >= min * 60 && !faltaFrases(min, n);
+const metaOk = n => valeu(S.cfg.meta, n);
+function oQueFalta() { // primeiro para a sequência; depois, se o tempo da meta já foi, para a meta
+  const {sec} = dayOf(today()), m = Math.ceil(Math.max(0, 300 - sec) / 60), f = faltaFrases(5), fm = faltaFrases(S.cfg.meta);
+  if (m) return `${m === 1 ? 'Falta' : 'Faltam'} ${m} min${f ? ' e ' + plural(f) : ''} para garantir a sequência de hoje.`;
+  if (f) return `${faltam(f)} para garantir a sequência de hoje.`;
+  return fm && sec >= S.cfg.meta * 60 ? `${faltam(fm)} para bater a meta.` : '';
+}
 function streak() {
   let n = today(), k = 0;
-  if (dayOf(n).sec < 300) n--;
-  while (dayOf(n).sec >= 300) { k++; n--; }
+  if (!valeu(5, n)) n--;
+  while (valeu(5, n)) { k++; n--; }
   return k;
 }
 function week() {
   const t = today(), start = t - (new Date().getDay() + 6) % 7;
-  return DIAS.map((l, i) => ({l, n: start + i, sec: dayOf(start + i).sec}));
+  return DIAS.map((l, i) => ({l, n: start + i, full: metaOk(start + i), half: valeu(5, start + i)}));
 }
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -172,13 +189,16 @@ function startSession(mode) {
     if (mode !== 'extra') toast(mode === 'dificil' ? 'Nenhuma revisão vencida: treino livre com frases que você já viu.' : 'Tudo em dia! Treino livre com frases que você já viu.');
     mode = 'extra';
   }
-  sess = {mode, limit, sec: 0, queue: q.map(c => c.id), total: q.length, done: 0, card: null};
+  sess = {mode, limit, sec: 0, queue: q.map(c => c.id), total: q.length, done: 0, card: null, vistas: new Set(), bateu: metaOk() ? today() : 0};
   if (history.state?.s !== 1) history.pushState({s: 1}, '');
   nextCard();
 }
 function nextCard() {
-  clearRec(); stopAudio();
-  if (sess.stop || sess.limit && sess.sec >= sess.limit) sess.queue = []; // bateu a meta ou os 5 min: o resto fica para depois
+  clearRec(); stopAudio(); rate = 1; // velocidade lenta vale só para o shadowing da frase atual
+  const cinco = sess.limit && sess.sec >= sess.limit, f5 = minFrases(5) - sess.vistas.size, fm = faltaFrases(S.cfg.meta);
+  if (sess.stop || cinco && f5 <= 0 || sess.bateu !== today() && metaOk()) sess.queue = []; // bateu a meta ou os 5 min: o resto fica para depois
+  else if (cinco) toast(`${faltam(f5)} para fechar os 5 minutos.`);
+  else if (fm && dayOf(today()).sec >= S.cfg.meta * 60) toast(`${faltam(fm)} para bater a meta.`);
   const id = sess.queue.shift();
   const card = id && allCards().find(c => c.id === id);
   if (!card) { sess.card = null; save(); render(); syncEm(1); return; }
@@ -221,8 +241,12 @@ function check(skip) {
   render();
   window.scrollTo(0, 0);
 }
+// a mesma frase só conta uma vez por dia
+const inedita = id => !sess.vistas.has(id) && !(S.srs[id]?.at && dayNum(new Date(S.srs[id].at)) === today());
 function rateCard(g) {
   const c = sess.card, prev = S.srs[c.id];
+  if (inedita(c.id)) { conta1('frases'); if (sess.mode === 'extra') { save(); syncEm(20); } }
+  sess.vistas.add(c.id);
   if (sess.mode !== 'extra') { if (!prev) conta1('novos'); S.srs[c.id] = {...next(prev, g), at: Date.now()}; save(); syncEm(20); }
   sess.done++;
   if (g === 0) sess.queue.push(c.id);
@@ -244,14 +268,16 @@ setInterval(() => {
   }
   if (p) return;
   const d = conta1('sec'); sess.sec++;
-  if (sess.limit && sess.sec === sess.limit) toast('5 minutos feitos! Termine só esta frase.');
+  if (sess.limit && sess.sec === sess.limit) toast(`5 minutos feitos! ${new Set(sess.vistas).add(sess.card.id).size >= minFrases(5) ? 'Termine só esta frase.' : 'Termine esta e faça mais 1 frase.'}`);
   if (d.sec === S.cfg.meta * 60) {
-    sess.stop = true;
-    toast(`Meta de ${S.cfg.meta} min batida! 🎉 Termine só esta frase.`);
-    const f = $('#fim'); if (f) f.hidden = false;
+    const f = faltaFrases(S.cfg.meta), b = $('#fim');
+    toast(!f ? `Meta de ${S.cfg.meta} min batida! 🎉 Termine só esta frase.`
+      : `${S.cfg.meta} min feitos! ${f === 1 && inedita(sess.card.id) ? 'Termine esta frase' : faltam(f)} para bater a meta.`);
+    if (b) b.hidden = !!f;
   }
   if (d.sec % 10 === 0) save();
-  const el = $('#clock'); if (el) el.textContent = clock(d.sec);
+  const el = $('#clock'), {txt, pct} = tempo();
+  if (el) { el.textContent = txt; $('#barra').style.width = pct + '%'; }
 }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { save(); sync(); } else { mexeu(); if (Date.now() - syncAt > 60000) sync(); } });
 addEventListener('online', () => sync());
@@ -270,19 +296,24 @@ function homeView() {
     <div class="ringtxt"><b>${Math.floor(d.sec / 60)}</b><span>de ${S.cfg.meta} min hoje</span></div>
   </section>
   <p class="streak"><b>${st}</b> ${st === 1 ? 'dia seguido' : 'dias seguidos'}</p>
-  <div class="week">${wk.map(x => `<div class="wd ${x.sec >= meta ? 'full' : x.sec >= 300 ? 'half' : ''} ${x.n === t ? 'today' : ''}"><i></i><span>${x.l}</span></div>`).join('')}</div>
-  <p class="muted center">${wk.filter(x => x.sec >= meta).length} de 5 dias com ${S.cfg.meta} min nesta semana</p>
+  ${d.sec >= 300 && oQueFalta() ? `<p class="center"><b>${oQueFalta()}</b></p>` : ''}
+  <div class="week">${wk.map(x => `<div class="wd ${x.full ? 'full' : x.half ? 'half' : ''} ${x.n === t ? 'today' : ''}"><i></i><span>${x.l}</span></div>`).join('')}</div>
+  <p class="muted center">${wk.filter(x => x.full).length} de 5 dias com ${S.cfg.meta} min nesta semana</p>
   <div class="counts"><div><b>${due}</b><span>para revisar</span></div><div><b>${novas}</b><span>frases novas hoje</span></div></div>
   <button class="btn pri big" data-act="start" data-mode="normal">Começar sessão</button>
   <button class="btn" data-act="start" data-mode="dificil">Dia difícil · 5 min<small>Só revisões vencidas. Mantém a sequência.</small></button>
   ${Sync.conta() ? '' : '<button class="btn ghost" data-act="go" data-v="ajustes">Entrar na conta ou criar uma</button>'}
   ${installEvt ? '<button class="btn ghost" data-act="install">Instalar na tela inicial</button>' : ''}`;
 }
+// relógio e barrinha contam a mesma coisa: os 5 min do dia difícil ou a meta do dia
+function tempo() {
+  const [s, max] = sess.limit ? [sess.sec, sess.limit] : [dayOf(today()).sec, S.cfg.meta * 60];
+  return {txt: clock(s), pct: (100 * Math.min(1, s / max)).toFixed(2)};
+}
 function topBar() {
-  const part = sess.done / Math.max(1, sess.done + sess.queue.length + (sess.card ? 1 : 0));
-  const pct = Math.round(100 * Math.min(1, Math.max(part, sess.limit ? sess.sec / sess.limit : 0)));
+  const {txt, pct} = tempo();
   return `<div class="top"><button class="icon" data-act="exit" aria-label="Sair da sessão">✕</button>
-    <div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div><span class="clock ${parado ? 'pausa' : ''}" id="clock">${clock(dayOf(today()).sec)}</span></div>`;
+    <div class="bar" aria-hidden="true"><i id="barra" style="width:${pct}%"></i></div><span class="clock ${parado ? 'pausa' : ''}" id="clock">${txt}</span></div>`;
 }
 function chips(c) {
   const modo = sess.mode === 'dificil' ? 'Dia difícil' : sess.mode === 'extra' ? 'Treino livre' : '';
@@ -291,13 +322,13 @@ function chips(c) {
 function playRow(big) {
   const c = sess.card;
   return `<div class="playrow"><button class="play ${big ? '' : 'sm'}" data-act="play" aria-label="Ouvir a frase">▶</button>
-    ${[0.75, 0.5].map(v => `<button class="pill ${rate === v ? 'on' : ''}" data-act="slow" data-v="${v}" aria-pressed="${rate === v}">${String(v).replace('.', ',')}x</button>`).join('')}
+    ${sess.phase !== 'shadow' ? '' : [0.75, 0.5].map(v => `<button class="pill ${rate === v ? 'on' : ''}" data-act="slow" data-v="${v}" aria-pressed="${rate === v}">${String(v).replace('.', ',')}x</button>`).join('')}
     ${c.audio ? `<button class="pill" data-act="voice">Voz: ${VOZ[sess.voice]}</button>` : '<span class="muted">voz do celular</span>'}</div>`;
 }
 /* uma tarefa por tela: ouvir -> conf -> shadow -> nota, ou falar -> shadow -> nota */
 function passo(corpo, pe, cls = '') {
   return `<div class="step ${cls}">${topBar()}${chips(sess.card)}${corpo}<div class="foot">${pe}
-    <button class="btn" id="fim" data-act="finish" ${dayOf(today()).sec >= S.cfg.meta * 60 ? '' : 'hidden'}>Concluir por hoje</button></div></div>`;
+    <button class="btn" id="fim" data-act="finish" ${metaOk() ? '' : 'hidden'}>Concluir por hoje</button></div></div>`;
 }
 function nivel() { // resultado do ditado e nota sugerida
   const r = sess.res, pct = r ? Math.round(100 * r.ok / Math.max(1, r.total)) : null;
@@ -349,14 +380,14 @@ const TELA = {
 };
 const cardView = () => TELA[sess.phase](sess.card);
 function doneView() {
-  const t = today(), sec = dayOf(t).sec, falta = 300 - sec;
+  const t = today(), sec = dayOf(t).sec, falta = oQueFalta();
   const resta = allCards().filter(c => S.srs[c.id] && S.srs[c.id].due <= t).length;
-  const bateu = sec >= S.cfg.meta * 60;
+  const bateu = metaOk();
   const mais = !resta ? ['extra', 'Continuar: treino livre'] : sess.limit ? ['dificil', 'Fazer mais 5 min'] : ['normal', 'Continuar estudando'];
   return `<div class="done"><b>✓</b><h2>${bateu ? 'Meta batida!' : 'Sessão concluída!'}</h2>
     <p>${sess.done} ${sess.done === 1 ? 'cartão' : 'cartões'} · ${Math.floor(sec / 60)} min hoje</p>
-    ${falta > 0 ? `<p class="muted">Faltam ${Math.ceil(falta / 60)} min para garantir a sequência de hoje.</p>` : ''}
-    ${resta ? `<p class="muted">${resta === 1 ? 'Ficou 1 revisão' : `Ficaram ${resta} revisões`} para depois. Pode parar por aqui.</p>` : ''}</div>
+    ${falta ? `<p>${falta}</p>` : ''}
+    ${resta ? `<p class="muted">${resta === 1 ? 'Ficou 1 revisão' : `Ficaram ${resta} revisões`} para depois.${falta ? '' : ' Pode parar por aqui.'}</p>` : ''}</div>
     <button class="btn pri" data-act="exit">Voltar ao início</button>
     <button class="btn" data-act="start" data-mode="${mais[0]}">${mais[1]}</button>`;
 }
@@ -407,7 +438,7 @@ function ajustesView() {
   <h3>Treino</h3>
   <label class="f">Voz <span class="muted">(alternar: Michael nas frases novas, às vezes Heart nas revisões)</span><select id="cfg-voz">${opt([['alternar', 'Alternar Michael e Heart'], ['m', 'Só Michael'], ['h', 'Só Heart']], S.cfg.voz)}</select></label>
   <label class="f">Frases novas por dia<select id="cfg-novos">${opt([5, 10, 15, 20].map(n => [n, n]), S.cfg.novos)}</select></label>
-  <label class="f">Meta diária<select id="cfg-meta">${opt([15, 20, 30, 45, 60].map(n => [n, n + ' min']), S.cfg.meta)}</select></label>
+  <label class="f">Meta diária<select id="cfg-meta">${opt([15, 20, 30, 45, 60].map(n => [n, `${n} min e ${minFrases(n)} frases`]), S.cfg.meta)}</select></label>
   <h3>Backup</h3>
   <p class="muted">${Sync.conta() ? 'Seu progresso já fica guardado na sua conta. O backup é uma cópia extra.' : 'Sem conta, seu progresso fica salvo só neste aparelho. Baixe um backup de vez em quando, principalmente antes de limpar dados do Chrome.'}</p>
   <button class="btn" data-act="export">Baixar backup</button>
@@ -419,7 +450,7 @@ const SHADOW = `<h3>Shadowing: falar junto com o áudio</h3>
   <ol>
     <li><b>Ouça uma vez</b> lendo o texto. Repare onde a voz sobe e onde ela “corre”.</li>
     <li><b>Murmure junto (2x):</b> toque ▶ e acompanhe baixinho a melodia, mesmo sem acertar as palavras.</li>
-    <li><b>Fale junto em voz alta (2 a 3x):</b> colado na voz. Ficou para trás? Não pare: pule e alcance. Rápido demais? Use <b>0,75x</b> ou <b>0,5x</b> e depois volte ao normal (toque de novo no botão).</li>
+    <li><b>Fale junto em voz alta (2 a 3x):</b> colado na voz. Ficou para trás? Não pare: pule e alcance. Rápido demais? Use <b>0,75x</b> ou <b>0,5x</b> e depois volte ao normal (toque de novo no botão). A próxima frase sempre começa na velocidade normal.</li>
     <li><b>Sem ler:</b> toque em <b>Esconder texto</b> e acompanhe só de ouvido. Depois fale sozinho, imitando o mesmo ritmo.</li>
     <li><b>Grave e compare</b> (● Gravar → Comparar).</li>
   </ol>
@@ -462,8 +493,9 @@ function guiaView() {
   ${SHADOW}
   <h3>Meta e dias difíceis</h3>
   <ul>
-    <li><b>Meta:</b> 30 min em 5 dos 7 dias da semana (bolinhas cheias na tela inicial).</li>
-    <li><b>Dia difícil:</b> 5 min só com revisões vencidas. Mantém a sequência, mas não conta como meta.</li>
+    <li><b>Meta:</b> 30 min e pelo menos <b>5 frases</b>, em 5 dos 7 dias da semana (bolinhas cheias na tela inicial).</li>
+    <li><b>Dia difícil:</b> 5 min e pelo menos <b>2 frases</b>, só com revisões vencidas. Mantém a sequência, mas não conta como meta.</li>
+    <li><b>O que conta como frase:</b> ir até a nota em “Como foi?”. Repetir a mesma frase no mesmo dia não conta de novo.</li>
     <li><b>Relógio:</b> pausa sozinho depois de 1 minuto parado e volta quando você toca na tela.</li>
   </ul>
   <h3>Frases novas</h3>

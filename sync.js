@@ -28,10 +28,12 @@ const Sync = (() => {
     for (const id of new Set([...Object.keys(a.by || {}), ...Object.keys(b.by || {})])) {
       const x = a.by?.[id] || {}, y = b.by?.[id] || {};
       r.by[id] = {sec: Math.max(x.sec || 0, y.sec || 0), novos: Math.max(x.novos || 0, y.novos || 0)};
+      if (x.frases || y.frases) r.by[id].frases = Math.max(x.frases || 0, y.frases || 0);
     }
-    for (const k of ['sec', 'novos']) {
+    for (const k of ['sec', 'novos', 'frases']) {
+      if (k === 'frases' && a.frases === undefined && b.frases === undefined) continue; // dia anterior à contagem de frases
       const antigo = d => Math.max(0, (d[k] || 0) - Object.values(d.by || {}).reduce((s, x) => s + (x[k] || 0), 0));
-      r[k] = Math.max(antigo(a), antigo(b)) + Object.values(r.by).reduce((s, x) => s + x[k], 0);
+      r[k] = Math.max(antigo(a), antigo(b)) + Object.values(r.by).reduce((s, x) => s + (x[k] || 0), 0);
     }
     return r;
   }
