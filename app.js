@@ -89,7 +89,11 @@ function next(st, g) {
   s.due = today() + s.ivl;
   return s;
 }
-const fmtIvl = d => d === 0 ? 'de novo' : d === 1 ? 'amanhã' : d < 30 ? `${d} dias` : d < 365 ? `${Math.round(d / 30)} mês` : `${(d / 365).toFixed(1)} ano`;
+function fmtIvl(d) {
+  if (d < 30) return d === 0 ? 'de novo' : d === 1 ? 'amanhã' : `${d} dias`;
+  const ano = d >= 365, n = ano ? Math.round(d / 36.5) / 10 : Math.round(d / 30);
+  return `${String(n).replace('.', ',')} ${ano ? (n < 2 ? 'ano' : 'anos') : n < 2 ? 'mês' : 'meses'}`;
+}
 
 /* ---------- sequência e semana ---------- */
 function streak() {
@@ -124,16 +128,20 @@ function play(card, voice, onend) {
 async function toggleRec() {
   if (rec) { rec.stop(); return; }
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast('Este navegador não grava áudio. Use o Chrome.');
+  const c0 = sess?.card, f0 = sess?.phase;
   try {
     stopAudio();
     const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    if (!sess || sess.card !== c0 || sess.phase !== f0) return stream.getTracks().forEach(t => t.stop()); // mudou de tela enquanto pedia permissão
     const chunks = [], r = new MediaRecorder(stream);
     r.ondataavailable = e => chunks.push(e.data);
     r.onstop = () => {
       stream.getTracks().forEach(t => t.stop());
       if (recUrl) URL.revokeObjectURL(recUrl);
       recUrl = URL.createObjectURL(new Blob(chunks, {type: r.mimeType}));
-      rec = null; recUI(); compare();
+      rec = null; recUI();
+      if (sess?.phase === 'falar') toast('Gravado! Agora veja a resposta.'); // tocar o original aqui entregaria a resposta
+      else compare();
     };
     r.start(); rec = r; recUI();
   } catch { toast('Sem acesso ao microfone. Libere a permissão do microfone para este site no Chrome.'); }
@@ -175,11 +183,30 @@ function nextCard() {
   const card = id && allCards().find(c => c.id === id);
   if (!card) { sess.card = null; save(); render(); syncEm(1); return; }
   const v = S.cfg.voz;
-  sess.card = card; sess.phase = 'ouvir'; sess.res = null;
+  const st = S.srs[card.id];
+  // frase já firme (2+ acertos seguidos, 3+ dias): uma revisão sim, outra não, é falar antes de ver
+  sess.fala = !sess.quieto && !!card.pt && !!st && st.reps >= 2 && st.ivl >= 3 && st.reps % 2 === 0;
+  sess.card = card; sess.phase = sess.fala ? 'falar' : 'ouvir'; sess.res = null; sess.naosei = sess.hide = false;
   sess.voice = !card.audio ? 'tts' : v === 'm' || v === 'h' ? v : S.srs[card.id] && Math.random() < 0.4 ? 'h' : 'm';
-  render();
-  play(card, sess.voice);
+  abrir();
+}
+function abrir() {
+  render(); window.scrollTo(0, 0);
+  if (sess.phase !== 'ouvir') return;
+  play(sess.card, sess.voice);
   setTimeout(() => $('#typed')?.focus({preventScroll: true}), 50);
+}
+function irPara(fase) {
+  stopAudio();
+  if (rec) clearRec();
+  sess.phase = fase; render(); window.scrollTo(0, 0);
+}
+function answer(naosei) { // falar antes de ver: mostra a resposta e toca o original (e a gravação, se houver)
+  if (naosei) clearRec();
+  sess.naosei = naosei; sess.phase = 'shadow';
+  $('#toast').classList.remove('show');
+  render(); window.scrollTo(0, 0);
+  if (rec) rec.stop(); else if (recUrl) compare(); else play(sess.card, sess.voice);
 }
 function check(skip) {
   const typed = skip ? '' : ($('#typed')?.value || '').trim();
@@ -191,7 +218,6 @@ function check(skip) {
       yours: marked(T, d.okB, 'bad'), right: marked(E, d.okA, 'hl')};
   }
   sess.phase = 'conf';
-  sess.showPt = !sess.card.pt; // sem tradução cadastrada, pula a etapa do significado
   render();
   window.scrollTo(0, 0);
 }
@@ -204,8 +230,19 @@ function rateCard(g) {
 }
 function endSession() { clearRec(); stopAudio(); sess = null; save(); view = 'home'; render(); syncEm(1); }
 
+// o relógio pausa após 1 min sem tocar, digitar, ouvir ou gravar
+let ult = Date.now(), parado = false;
+const mexeu = () => { ult = Date.now(); };
+['pointerdown', 'keydown', 'input', 'scroll'].forEach(ev => addEventListener(ev, mexeu, {passive: true, capture: true}));
 setInterval(() => {
   if (!sess?.card || document.visibilityState !== 'visible') return;
+  if (rec || !player.paused || !mine.paused || window.speechSynthesis?.speaking) mexeu();
+  const p = Date.now() - ult > 60000;
+  if (p !== parado) {
+    parado = p; $('#clock')?.classList.toggle('pausa', p);
+    if (p) toast('Relógio pausado. Toque na tela para continuar.');
+  }
+  if (p) return;
   const d = conta1('sec'); sess.sec++;
   if (sess.limit && sess.sec === sess.limit) toast('5 minutos feitos! Termine só esta frase.');
   if (d.sec === S.cfg.meta * 60) {
@@ -216,7 +253,7 @@ setInterval(() => {
   if (d.sec % 10 === 0) save();
   const el = $('#clock'); if (el) el.textContent = clock(d.sec);
 }, 1000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { save(); sync(); } else if (Date.now() - syncAt > 60000) sync(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { save(); sync(); } else { mexeu(); if (Date.now() - syncAt > 60000) sync(); } });
 addEventListener('online', () => sync());
 
 /* ---------- telas ---------- */
@@ -245,7 +282,7 @@ function topBar() {
   const part = sess.done / Math.max(1, sess.done + sess.queue.length + (sess.card ? 1 : 0));
   const pct = Math.round(100 * Math.min(1, Math.max(part, sess.limit ? sess.sec / sess.limit : 0)));
   return `<div class="top"><button class="icon" data-act="exit" aria-label="Sair da sessão">✕</button>
-    <div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div><span class="clock" id="clock">${clock(dayOf(today()).sec)}</span></div>`;
+    <div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div><span class="clock ${parado ? 'pausa' : ''}" id="clock">${clock(dayOf(today()).sec)}</span></div>`;
 }
 function chips(c) {
   const modo = sess.mode === 'dificil' ? 'Dia difícil' : sess.mode === 'extra' ? 'Treino livre' : '';
@@ -257,40 +294,60 @@ function playRow(big) {
     ${[0.75, 0.5].map(v => `<button class="pill ${rate === v ? 'on' : ''}" data-act="slow" data-v="${v}" aria-pressed="${rate === v}">${String(v).replace('.', ',')}x</button>`).join('')}
     ${c.audio ? `<button class="pill" data-act="voice">Voz: ${VOZ[sess.voice]}</button>` : '<span class="muted">voz do celular</span>'}</div>`;
 }
-const cardView = () => `${faseView()}
-    <button class="btn" id="fim" data-act="finish" ${dayOf(today()).sec >= S.cfg.meta * 60 ? '' : 'hidden'}>Concluir por hoje</button>`;
-function faseView() {
-  const c = sess.card;
-  if (sess.phase === 'ouvir') return `${topBar()}${chips(c)}
-    <h2 class="q">Ouça e digite o que entendeu</h2>${playRow(true)}
-    <textarea id="typed" rows="3" placeholder="Digite em inglês…" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></textarea>
-    <button class="btn pri" data-act="check">Conferir</button>
-    <button class="btn ghost" data-act="skip">Não sei / só ouvir</button>`;
+/* uma tarefa por tela: ouvir -> conf -> shadow -> nota, ou falar -> shadow -> nota */
+function passo(corpo, pe, cls = '') {
+  return `<div class="step ${cls}">${topBar()}${chips(sess.card)}${corpo}<div class="foot">${pe}
+    <button class="btn" id="fim" data-act="finish" ${dayOf(today()).sec >= S.cfg.meta * 60 ? '' : 'hidden'}>Concluir por hoje</button></div></div>`;
+}
+function nivel() { // resultado do ditado e nota sugerida
   const r = sess.res, pct = r ? Math.round(100 * r.ok / Math.max(1, r.total)) : null;
   const perfect = pct === 100 && !r.extra;
   const [cls, label] = pct === null ? ['', 'Veja a frase e ouça de novo'] : perfect ? ['good', 'Perfeito!'] : pct >= 80 ? ['mid', `Quase! ${pct}%`] : ['low', `${pct}% certo`];
-  const sug = pct === null ? -1 : perfect ? 2 : pct >= 80 ? 1 : 0;
-  const head = `${topBar()}${chips(c)}
-    <div class="result ${cls}"><b>${label}</b>
+  return {r, pct, perfect, cls, label, sug: sess.naosei ? 0 : pct === null ? -1 : perfect ? 2 : pct >= 80 ? 1 : 0};
+}
+const TELA = {
+  // sem "pé" fixo: o botão fica logo abaixo da caixa para não sumir atrás do teclado
+  ouvir: () => passo(`<h2 class="q">Ouça e digite o que entendeu</h2>${playRow(true)}
+    <textarea id="typed" rows="3" placeholder="Digite em inglês…" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></textarea>`,
+    `<button class="btn pri" data-act="check">Conferir</button>
+    <button class="btn ghost" data-act="skip">Não sei / só ouvir</button>`, 'livre'),
+  falar: c => passo(`<h2 class="q">Como se diz isso em inglês?</h2>
+    <p class="en">${esc(c.pt)}</p>
+    <p class="muted">Fale em voz alta antes de ver. Não precisa ser igual palavra por palavra: vale o sentido.</p>
+    <div class="playrow"><button class="rec" id="recbtn" data-act="rec">● Gravar</button><span class="muted">Opcional</span></div>
+    <button class="linkbtn" data-act="quiet">Não posso falar agora</button>`,
+    `<button class="btn pri" data-act="answer">Já falei, ver resposta</button>
+    <button class="btn ghost" data-act="answer" data-n="1">Não sei</button>`),
+  conf: c => {
+    const {r, perfect, cls, label} = nivel();
+    return passo(`<div class="result ${cls}"><b>${label}</b>
       ${r && !perfect ? `<p class="lbl">Você escreveu</p><p class="yours">${r.yours}</p>` : ''}</div>
     <p class="lbl">Frase certa</p>
     <p class="en">${r ? r.right : esc(c.en)}</p>
-    ${r && r.miss ? '<p class="legend">Em destaque: o que faltou ou saiu diferente.</p>' : ''}`;
-  // etapa 2: lembrar o significado antes de ver a tradução; shadowing e nota só aparecem depois
-  if (!sess.showPt) return `${head}
-    <div class="mean"><h3>O que essa frase quer dizer?</h3>
-    <p>Diga a tradução em voz alta ou pense nela. Depois confira.</p></div>${playRow(false)}
-    <button class="btn pri" data-act="reveal">Ver tradução</button>`;
-  return `${head}
-    ${c.pt ? `<div class="mean"><p class="lbl">Tradução: era isso que você pensou?</p><p class="pt">${esc(c.pt)}</p></div>` : ''}
+    ${r && r.miss ? '<p class="legend">Em destaque: o que faltou ou saiu diferente.</p>' : ''}
+    ${playRow(false)}
+    ${c.pt ? `<div class="mean"><h3>O que essa frase quer dizer?</h3>
+    <p>Diga a tradução em voz alta ou pense nela. Depois confira.</p></div>` : ''}`,
+    `<button class="btn pri" data-act="step" data-p="shadow">${c.pt ? 'Ver tradução' : 'Continuar'}</button>`);
+  },
+  shadow: c => passo(`<p class="en ${sess.hide ? 'oculto' : ''}">${sess.hide ? 'Texto escondido: repita só de ouvido.' : esc(c.en)}</p>
+    ${c.pt ? `<div class="mean"><p class="lbl">${sess.fala ? 'Você falou algo com esse sentido?' : 'Tradução: era isso que você pensou?'}</p><p class="pt">${esc(c.pt)}</p></div>` : ''}
     <h3>Shadowing: repita em voz alta</h3>${playRow(false)}
     <div class="playrow"><button class="rec" id="recbtn" data-act="rec">● Gravar</button>
       <button class="pill" id="cmp" data-act="compare" disabled>Comparar</button></div>
-    <p class="muted">Ouça, repita junto e grave. “Comparar” toca o original e logo depois a sua voz.
-      <button class="linkbtn" data-act="guide">Como fazer shadowing?</button></p>
-    <h3>Como foi?</h3>
-    <div class="rate">${['Errei', 'Difícil', 'Bom', 'Fácil'].map((l, g) => `<button class="r r${g} ${g === sug ? 'sug' : ''}" data-act="rate" data-g="${g}">${l}<small>${sess.mode === 'extra' ? (g ? '' : 'repete') : fmtIvl(next(S.srs[c.id], g).ivl)}</small></button>`).join('')}</div>`;
-}
+    <div class="links"><button class="linkbtn" data-act="hide">${sess.hide ? 'Mostrar texto' : 'Esconder texto'}</button>
+      <button class="linkbtn" data-act="guide">Como fazer shadowing?</button></div>`,
+    `<button class="btn pri" data-act="step" data-p="nota">Continuar</button>`),
+  nota: c => {
+    const {pct, sug} = nivel();
+    return passo(`<h2 class="q">Como foi?</h2>
+    <p class="en">${esc(c.en)}</p>${c.pt ? `<p class="pt">${esc(c.pt)}</p>` : ''}
+    <p class="muted">Pense em como você se saiu <b>antes</b> de ver a resposta${pct === null ? '' : ` (ditado: ${pct}%)`}.</p>
+    <button class="linkbtn" data-act="step" data-p="shadow">Treinar mais uma vez</button>`,
+    `<div class="rate">${['Errei', 'Difícil', 'Bom', 'Fácil'].map((l, g) => `<button class="r r${g} ${g === sug ? 'sug' : ''}" data-act="rate" data-g="${g}">${l}<small>${sess.mode === 'extra' ? (g ? '' : 'repete') : fmtIvl(next(S.srs[c.id], g).ivl)}</small></button>`).join('')}</div>`);
+  }
+};
+const cardView = () => TELA[sess.phase](sess.card);
 function doneView() {
   const t = today(), sec = dayOf(t).sec, falta = 300 - sec;
   const resta = allCards().filter(c => S.srs[c.id] && S.srs[c.id].due <= t).length;
@@ -305,7 +362,7 @@ function doneView() {
 }
 function status(c) {
   const s = S.srs[c.id], d = s && s.due - today();
-  return !s ? ['', 'Nova'] : d <= 0 ? ['hoje', 'Revisar hoje'] : ['', `Em ${fmtIvl(d)}`];
+  return !s ? ['', 'Nova'] : d <= 0 ? ['hoje', 'Revisar hoje'] : ['', d === 1 ? 'Amanhã' : `Em ${fmtIvl(d)}`];
 }
 function listHTML(q) {
   const k = norm(q).join(' ');
@@ -363,7 +420,7 @@ const SHADOW = `<h3>Shadowing: falar junto com o áudio</h3>
     <li><b>Ouça uma vez</b> lendo o texto. Repare onde a voz sobe e onde ela “corre”.</li>
     <li><b>Murmure junto (2x):</b> toque ▶ e acompanhe baixinho a melodia, mesmo sem acertar as palavras.</li>
     <li><b>Fale junto em voz alta (2 a 3x):</b> colado na voz. Ficou para trás? Não pare: pule e alcance. Rápido demais? Use <b>0,75x</b> ou <b>0,5x</b> e depois volte ao normal (toque de novo no botão).</li>
-    <li><b>Sem o áudio:</b> fale sozinho imitando o mesmo ritmo.</li>
+    <li><b>Sem ler:</b> toque em <b>Esconder texto</b> e acompanhe só de ouvido. Depois fale sozinho, imitando o mesmo ritmo.</li>
     <li><b>Grave e compare</b> (● Gravar → Comparar).</li>
   </ol>
   <h3>Ao comparar, ouça UMA coisa por vez</h3>
@@ -391,11 +448,14 @@ function guiaView() {
     <li><b>Como foi?</b> Sua nota decide quando a frase volta.</li>
   </ol>
   <p class="muted">As frases novas vêm primeiro; as revisões vêm depois.</p>
+  <h3>Falar antes de ver</h3>
+  <p>Quando uma frase já está firme, em algumas revisões o app mostra só o português. <b>Fale em inglês primeiro</b> e depois veja a resposta. Gravar é opcional. Não precisa ser igual: vale se tem o mesmo sentido e o inglês está certo.</p>
+  <p class="muted">Está num lugar onde não dá para falar? Toque em “Não posso falar agora” e a sessão continua só com ditado.</p>
   <h3>As notas</h3>
   <ul>
     <li><b>Errei:</b> volta ainda nesta sessão.</li>
-    <li><b>Difícil:</b> volta logo (amanhã).</li>
-    <li><b>Bom:</b> acertou com algum esforço. Volta em alguns dias.</li>
+    <li><b>Difícil:</b> lembrou só uma parte ou sofreu. Volta logo.</li>
+    <li><b>Bom:</b> acertou com algum esforço. Frase nova volta amanhã; depois, o tempo vai aumentando.</li>
     <li><b>Fácil:</b> saiu natural. Demora mais para voltar.</li>
   </ul>
   <p class="muted">Seja honesto: marcar “Bom” sem saber faz a frase sumir antes da hora.</p>
@@ -404,6 +464,7 @@ function guiaView() {
   <ul>
     <li><b>Meta:</b> 30 min em 5 dos 7 dias da semana (bolinhas cheias na tela inicial).</li>
     <li><b>Dia difícil:</b> 5 min só com revisões vencidas. Mantém a sequência, mas não conta como meta.</li>
+    <li><b>Relógio:</b> pausa sozinho depois de 1 minuto parado e volta quando você toca na tela.</li>
   </ul>
   <h3>Frases novas</h3>
   <p>Mande as frases para o Claude no formato <b>inglês | português</b> para ganharem voz natural. Ou importe em <b>Frases</b> (usam a voz do celular até lá).</p>
@@ -420,7 +481,7 @@ function render() {
   document.body.classList.toggle('insess', !!sess);
   app.innerHTML = sess ? (sess.card ? cardView() : doneView()) : view === 'frases' ? frasesView() : view === 'ajustes' ? ajustesView() : view === 'guia' ? guiaView() : homeView();
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', !sess && b.dataset.v === view));
-  if (sess?.phase === 'conf') recUI();
+  if (sess?.card) recUI();
 }
 function redraw() { // redesenha o cartão atual sem perder o que foi digitado
   const typed = $('#typed')?.value;
@@ -553,7 +614,10 @@ const ACT = {
   voice: () => { sess.voice = sess.voice === 'm' ? 'h' : 'm'; redraw(); play(sess.card, sess.voice); },
   check: () => check(false),
   skip: () => check(true),
-  reveal: () => { sess.showPt = true; render(); },
+  step: b => irPara(b.dataset.p),
+  answer: b => answer(!!b.dataset.n),
+  quiet: () => { clearRec(); sess.quieto = true; sess.fala = false; sess.phase = 'ouvir'; abrir(); toast('Certo! Nesta sessão, só ditado.'); },
+  hide: () => { sess.hide = !sess.hide; render(); },
   rec: () => toggleRec(),
   compare: () => compare(),
   rate: b => rateCard(+b.dataset.g),
